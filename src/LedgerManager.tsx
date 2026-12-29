@@ -166,11 +166,23 @@ export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER
   },[rows,tab,partyType,partyOpening,partyRows,normal]);
 
   function exportCsv(){
-    const head=["Date","Voucher","Description","Debit (paise)","Credit (paise)","Running balance (paise)","Source"];
-    const body=runningRows.map(r=>[r.date,r.voucher,r.description,r.debit,r.credit,r.balance,r.source]);
-    const csv=[head,...body].map(row=>row.map(csvCell).join(",")).join("\r\n");
+    let head:string[],body:unknown[][];
+    if(tab==="PL"){
+      head=["Section","Account","Balance (paise)"];
+      body=[...plIncome.map(x=>["Income",x.account.code+" · "+x.account.name,x.balance]),...plExpenses.map(x=>["Expense",x.account.code+" · "+x.account.name,x.balance]),["Net Profit / Loss","",netProfit]];
+    }else if(tab==="BALANCE"){
+      head=["Section","Account","Balance (paise)"];
+      body=[...balanceAssets.map(x=>["Asset",x.account.code+" · "+x.account.name,x.balance]),...balanceLiabilities.map(x=>["Liability",x.account.code+" · "+x.account.name,x.balance]),...balanceEquity.map(x=>["Equity",x.account.code+" · "+x.account.name,x.balance]),["Current financial year profit / loss","",currentFyProfit]];
+    }else if(tab==="TRIAL"){
+      head=["Code","Account","Type","Debit (paise)","Credit (paise)"];
+      body=trial.map(x=>[x.account.code,x.account.name,x.account.account_type,x.debit,x.credit]);
+    }else{
+      head=["Date","Voucher","Description","Debit (paise)","Credit (paise)","Running balance (paise)","Source"];
+      body=runningRows.map(r=>[r.date,r.voucher,r.description,r.debit,r.credit,r.balance,r.source]);
+    }
+    const csv=[head,...body].map(row=>row.map(csvCell).join(",")).join("\\r\\n");
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
-    const a=document.createElement("a");a.href=url;a.download="hisaab-ledger.csv";a.click();URL.revokeObjectURL(url);
+    const a=document.createElement("a");a.href=url;a.download=tab==="PL"?"hisaab-profit-loss.csv":tab==="BALANCE"?"hisaab-balance-sheet.csv":tab==="TRIAL"?"hisaab-trial-balance.csv":"hisaab-ledger.csv";a.click();URL.revokeObjectURL(url);
   }
 
   if(!supabase)return <div className="ledger-page"><div className="party-feedback party-error">Supabase connection is not configured.</div></div>;
