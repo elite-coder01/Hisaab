@@ -123,7 +123,7 @@ export default function LedgerManager(){
   const rows=tab==="PARTY"?partyRows:visibleRows;
   const runningRows=useMemo(()=>{
     const debitNormal=tab==="PARTY"?partyType==="CUSTOMER":normal==="DEBIT";
-    let balance=tab==="PARTY"?partyOpening:0;
+    let balance=0;
     if(tab==="PARTY")return partyRows.map(r=>{balance+=r.debit-r.credit;return {...r,balance};});
     return rows.map(r=>{balance+=debitNormal?r.debit-r.credit:r.credit-r.debit;return {...r,balance};});
   },[rows,tab,partyType,partyOpening,partyRows,normal]);
