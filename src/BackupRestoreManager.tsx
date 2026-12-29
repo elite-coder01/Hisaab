@@ -206,7 +206,9 @@ export default function BackupRestoreManager() {
         await db.execute(
           `INSERT INTO cached_entities(company_id,entity_type,entity_id,payload_json,server_version,cached_at)
            VALUES(?,?,?,?,?,?) ON CONFLICT(company_id,entity_type,entity_id) DO UPDATE SET
-           payload_json=excluded.payload_json,server_version=excluded.server_version,cached_at=excluded.cached_at`,
+           payload_json=CASE WHEN excluded.server_version>=cached_entities.server_version THEN excluded.payload_json ELSE cached_entities.payload_json END,
+           server_version=MAX(cached_entities.server_version,excluded.server_version),
+           cached_at=CASE WHEN excluded.server_version>=cached_entities.server_version THEN excluded.cached_at ELSE cached_entities.cached_at END`,
           [company.companyId, type, id, payloadJson, Number(row.server_version) || 0, textField(row, "cached_at")],
         );
         restoredCache++;
