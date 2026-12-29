@@ -91,7 +91,7 @@ export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER
     return accounts.filter(a=>a.is_active).map(account=>{
       const accountLines=lines.filter(line=>line.account_id===account.id);
       const selected=account.account_type==="INCOME"||account.account_type==="EXPENSE"
-        ?accountLines.filter(line=>{const e=entryMap.get(line.journal_entry_id);return !!e&&e.entry_date>=from&&e.entry_date<=to;})
+        ?accountLines.filter(line=>{const e=entryMap.get(line.journal_entry_id);return !!e&&e.source_type!=="YEAR_CLOSE"&&e.entry_date>=from&&e.entry_date<=to;})
         :accountLines.filter(line=>{const e=entryMap.get(line.journal_entry_id);return !!e&&e.entry_date<=to;});
       const debit=selected.reduce((sum,line)=>sum+Number(line.debit_paise),0);
       const credit=selected.reduce((sum,line)=>sum+Number(line.credit_paise),0);
