@@ -4,12 +4,11 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { Download, RefreshCw, Smartphone } from "lucide-react";
 
 const RELEASE_API = "https://api.github.com/repos/elite-coder01/Hisaab/releases/latest";
-const APK_ASSET = "HISAAB-Android-arm64.apk";
+const APK_ASSET = "HISAAB.apk";
 
 type ReleaseInfo = {
   tag_name?: string;
   name?: string;
-  body?: string;
   html_url?: string;
   assets?: Array<{ name: string; browser_download_url: string }>;
 };
@@ -77,7 +76,6 @@ export default function AndroidUpdateChecker() {
     {checked && !updateAvailable && <p className="auth-message success-message" role="status">HISAAB is up to date.</p>}
     {updateAvailable && <div className="auth-message success-message" role="status">
       <strong>Update available: {latestVersion}</strong>
-      {release?.body && <p style={{ whiteSpace: "pre-wrap", margin: "8px 0 0" }}>{release.body.slice(0, 1200)}</p>}
     </div>}
     {error && <p className="auth-message error-message" role="alert">{error}</p>}
     <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 16 }}>
