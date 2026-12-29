@@ -20,6 +20,8 @@ type Party = {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  _kind: PartyKind;
+  _serverVersion?: number;
 };
 type CachedRow = { entity_id: string; payload_json: string; server_version: number };
 type OutboxRow = {
@@ -54,7 +56,7 @@ async function writeCache(db: Awaited<ReturnType<typeof getLocalDatabase>>, part
      VALUES(?,?,?,?,?,CURRENT_TIMESTAMP)
      ON CONFLICT(company_id,entity_type,entity_id) DO UPDATE SET
        payload_json=excluded.payload_json, server_version=excluded.server_version, cached_at=CURRENT_TIMESTAMP`,
-    [party.company_id, party.deleted_at ? "archived_party" : "party", party.id, JSON.stringify(party), serverVersion],
+    [party.company_id, "party", party.id, JSON.stringify(party), serverVersion],
   );
 }
 
@@ -83,7 +85,7 @@ async function queueParty(db: Awaited<ReturnType<typeof getLocalDatabase>>, part
 
 function readPartyRows(rows: CachedRow[]): Party[] {
   return rows.map((row) => {
-    try { return JSON.parse(row.payload_json) as Party; } catch { return null; }
+    try { return { ...(JSON.parse(row.payload_json) as Party), _serverVersion: Number(row.server_version) }; } catch { return null; }
   }).filter((row): row is Party => Boolean(row));
 }
 
@@ -109,14 +111,13 @@ export default function PartyManager({ kind }: Props) {
     if (!company?.companyId) return;
     const db = await getLocalDatabase();
     const rows = await db.select<CachedRow[]>(
-      "SELECT entity_id,payload_json,server_version FROM cached_entities WHERE company_id=? AND entity_type IN ('party','archived_party') ORDER BY cached_at DESC",
+      "SELECT entity_id,payload_json,server_version FROM cached_entities WHERE company_id=? AND entity_type = 'party' ORDER BY cached_at DESC",
       [company.companyId],
     );
-    const visible = readPartyRows(rows).filter((item) => item.deleted_at === null && (kind === "customers" ? item.id.startsWith("c_") || item._kind === "customers" : item.id.startsWith("s_") || item._kind === "suppliers"));
-    // Entity IDs are UUIDs; type is stored in the payload to avoid mixing customer and supplier cache entries.
-    setParties(visible.filter((item) => item._kind === kind));
+    const visible = readPartyRows(rows).filter((item) => item.deleted_at === null && item._kind === kind);
+    setParties(visible);
     const count = await db.select<{ count: number }[]>(
-      "SELECT COUNT(*) AS count FROM sync_outbox WHERE company_id=? AND status IN ('PENDING','SENDING')",
+      "SELECT COUNT(*) AS count FROM sync_outbox WHERE company_id=? AND status IN ('PENDING','SENDING','REJECTED')",
       [company.companyId],
     );
     setPendingCount(Number(count[0]?.count ?? 0));
@@ -308,6 +309,7 @@ export default function PartyManager({ kind }: Props) {
         updated_at: now,
         deleted_at: editing?.deleted_at ?? null,
         _kind: kind,
+        _serverVersion: 0,
       };
       const cached = await db.select<CachedRow[]>(
         "SELECT entity_id,payload_json,server_version FROM cached_entities WHERE company_id=? AND entity_type='party' AND entity_id=?",
@@ -384,7 +386,7 @@ export default function PartyManager({ kind }: Props) {
               <td><strong>{party.name}</strong><small>{party.address || "No address"}</small></td>
               <td>{party.phone || "—"}</td><td>{party.email || "—"}</td>
               <td className="party-money">{money.format(Number(party.opening_balance_paise) / 100)}</td>
-              <td><span className="party-sync-tag">{party.version > 0 ? "Cached" : "Pending"}</span></td>
+              <td><span className="party-sync-tag">{Number(party._serverVersion ?? 0) > 0 ? "Synced" : "Pending"}</span></td>
               <td><div className="party-row-actions"><button aria-label={`Edit ${party.name}`} onClick={() => openEdit(party)}><Pencil size={15} /></button><button aria-label={`Archive ${party.name}`} onClick={() => void archiveParty(party)}><Archive size={15} /></button></div></td>
             </tr>)}
           </tbody></table></div>
