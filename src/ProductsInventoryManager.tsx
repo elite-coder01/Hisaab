@@ -184,7 +184,8 @@ export default function ProductsInventoryManager(_props: Props) {
     const pendingMovements = pending.filter((q) => q.entity_type === "stock_movement").map((q) => {
       try { return JSON.parse(q.payload_json) as Movement; } catch { return null; }
     }).filter((m): m is Movement => m !== null);
-    const mergedProducts = new Map(cachedProducts.map((p) => [p.id,p]));
+    const mergedProducts = new Map<string, Product>();
+    for (const p of cachedProducts) mergedProducts.set(p.id,p);
     for (const p of pendingProducts) mergedProducts.set(p.id,p);
     const mergedMovements = new Map(cachedMovements.map((m) => [m.id,m]));
     for (const m of pendingMovements) mergedMovements.set(m.id,m);
