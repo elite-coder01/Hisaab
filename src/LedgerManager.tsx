@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, Banknote, BookOpen, CalendarDays, Cloud, CloudOff, Download, Filter, RefreshCw, Search, Scale, Users, Wallet } from "lucide-react";
+import { Activity, Banknote, BookOpen, CalendarDays, Cloud, CloudOff, Download, RefreshCw, Search, Scale, Users, Wallet } from "lucide-react";
 import { useActiveCompany } from "./AuthGate";
 import { supabase } from "./lib/supabase";
 
@@ -66,7 +66,6 @@ export default function LedgerManager(){
   useEffect(()=>{const on=()=>setOnline(true),off=()=>setOnline(false);window.addEventListener("online",on);window.addEventListener("offline",off);return()=>{window.removeEventListener("online",on);window.removeEventListener("offline",off);};},[]);
 
   const entryMap=useMemo(()=>new Map(entries.map(e=>[e.id,e])),[entries]);
-  const accountMap=useMemo(()=>new Map(accounts.map(a=>[a.id,a])),[accounts]);
   const journalRows=useMemo(()=>{
     const rows:LedgerRow[]=lines.flatMap(line=>{
       const e=entryMap.get(line.journal_entry_id);
