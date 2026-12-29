@@ -112,6 +112,13 @@ function App() {
         </>}
       </div>
     </main>
+    <nav className="android-bottom-nav" aria-label="Primary navigation">
+      <button className={active==="Dashboard"?"active":""} onClick={()=>{setActive("Dashboard");setSidebarOpen(false);}}><LayoutDashboard size={21}/><span>Home</span></button>
+      <button className={active==="Customers"?"active":""} onClick={()=>{setActive("Customers");setSidebarOpen(false);}}><Users size={21}/><span>Parties</span></button>
+      <button className={active==="Sales"?"active":""} onClick={()=>{setActive("Sales");setSidebarOpen(false);}}><ArrowUpRight size={21}/><span>Sale</span></button>
+      <button className={active==="Inventory"?"active":""} onClick={()=>{setActive("Inventory");setSidebarOpen(false);}}><Package size={21}/><span>Stock</span></button>
+      <button className={sidebarOpen || !["Dashboard","Customers","Sales","Inventory"].includes(active)?"active":""} onClick={()=>setSidebarOpen(true)}><Menu size={21}/><span>More</span></button>
+    </nav>
   </div>;
 }
 function MetricCard({title,value,note,icon}:{title:string;value:string;note:string;icon:ReactNode}) { return <article className="metric-card"><div className="metric-top"><span>{title}</span><div className="metric-icon">{icon}</div></div><strong>{value}</strong><small>{note}</small></article>; }
