@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Cloud, CloudOff, Filter, Pencil, ReceiptText, RefreshCw, Save, Search, Wallet } from "lucide-react";
 import { useActiveCompany } from "./AuthGate";
 import { supabase } from "./lib/supabase";
+import { deleteLocalDocumentDraft, listLocalDocumentDrafts, saveLocalDocumentDraft, type LocalDocumentDraft } from "./lib/localDrafts";
 
 type Account={id:string;code:string;name:string;account_type:string};
 type Expense={id:string;document_number:string;expense_date:string;expense_account_id:string;paid_from_account_id:string;amount_paise:number;description:string;notes:string;status:"DRAFT"|"POSTED"|"VOID";created_by:string};
@@ -12,6 +13,7 @@ const today=()=>new Date().toISOString().slice(0,10);
 export default function ExpenseManager(){
   const company=useActiveCompany();
   const [expenses,setExpenses]=useState<Expense[]>([]);
+  const [localDrafts,setLocalDrafts]=useState<LocalDocumentDraft[]>([]);
   const [expenseAccounts,setExpenseAccounts]=useState<Account[]>([]);
   const [cashAccounts,setCashAccounts]=useState<Account[]>([]);
   const [editingId,setEditingId]=useState<string|null>(null);
@@ -31,7 +33,10 @@ export default function ExpenseManager(){
   const [notice,setNotice]=useState("");
 
   const load=useCallback(async()=>{
-    if(!company?.companyId||!supabase)return;
+    if(!company?.companyId)return;
+    const local = await listLocalDocumentDrafts(company.companyId,"EXPENSE");
+    setLocalDrafts(local);
+    if(!navigator.onLine||!supabase)return;
     const [accounts,cash,rows]=await Promise.all([
       supabase.from("accounts").select("id,code,name,account_type").eq("company_id",company.companyId).eq("account_type","EXPENSE").eq("is_active",true).not("code","in","(5000,5200)").order("code"),
       supabase.from("accounts").select("id,code,name,account_type").eq("company_id",company.companyId).in("code",["1000","1010"]).eq("is_active",true).order("code"),
@@ -44,7 +49,25 @@ export default function ExpenseManager(){
   },[company?.companyId]);
 
   useEffect(()=>{let alive=true;setLoading(true);load().catch(e=>alive&&setError(e.message||"Could not load expenses.")).finally(()=>alive&&setLoading(false));return()=>{alive=false;};},[load]);
-  useEffect(()=>{const on=()=>setOnline(true),off=()=>setOnline(false);window.addEventListener("online",on);window.addEventListener("offline",off);return()=>{window.removeEventListener("online",on);window.removeEventListener("offline",off);};},[]);
+  const syncLocalDrafts=useCallback(async()=>{
+    if(!company?.companyId||!supabase||!navigator.onLine)return;
+    const drafts=await listLocalDocumentDrafts(company.companyId,"EXPENSE");
+    for(const draft of drafts){
+      try{
+        const payload=JSON.parse(draft.payload_json) as {date:string;expenseAccount:string;paidFrom:string;amountPaise:number;description:string;notes:string};
+        const r=await supabase.rpc("save_expense_draft",{
+          p_company_id:company.companyId,p_expense_id:draft.id,p_expense_date:payload.date,
+          p_expense_account_id:payload.expenseAccount,p_paid_from_account_id:payload.paidFrom,
+          p_amount_paise:payload.amountPaise,p_description:payload.description,p_notes:payload.notes,
+        });
+        if(r.error)throw r.error;
+        await deleteLocalDocumentDraft(company.companyId,"EXPENSE",draft.id);
+      }catch(e){console.warn("Expense draft remains local until it can be synced:",e);}
+    }
+    await load();
+  },[company?.companyId,load]);
+
+  useEffect(()=>{const on=()=>{setOnline(true);void syncLocalDrafts();},off=()=>setOnline(false);window.addEventListener("online",on);window.addEventListener("offline",off);return()=>{window.removeEventListener("online",on);window.removeEventListener("offline",off);};},[syncLocalDrafts]);
 
   const currentMonth= today().slice(0,7);
   const posted=expenses.filter(e=>e.status==="POSTED");
@@ -68,12 +91,18 @@ export default function ExpenseManager(){
     setDescription(e.description);setNotes(e.notes);setError("");setNotice("");
   }
   async function saveDraft(){
-    if(!company?.companyId||!supabase)return;
-    if(!navigator.onLine){setError("Expense draft save needs internet right now.");return;}
+    if(!company?.companyId)return;
     const paise=Math.round((Number(amount)||0)*100);
     if(!expenseAccount||!paidFrom||!description.trim()||paise<=0){setError("Expense category, payment account, description and a valid amount are required.");return;}
     setSaving(true);setError("");setNotice("");
     try{
+      if(!navigator.onLine||!supabase){
+        await saveLocalDocumentDraft(company.companyId,"EXPENSE",editingId??crypto.randomUUID(),{
+          date,expenseAccount,paidFrom,amountPaise:paise,description:description.trim(),notes,
+        });
+        setNotice("Expense draft saved on this device. It will sync to the cloud when internet returns.");
+        resetForm();await load();return;
+      }
       const r=await supabase.rpc("save_expense_draft",{
         p_company_id:company.companyId,p_expense_id:editingId,p_expense_date:date,
         p_expense_account_id:expenseAccount,p_paid_from_account_id:paidFrom,
@@ -98,7 +127,7 @@ export default function ExpenseManager(){
     finally{setPostingId(null);}
   }
 
-  if(!supabase)return <div className="expense-page"><div className="party-feedback party-error">Supabase connection is not configured.</div></div>;
+  if(!supabase&&!company?.companyId)return <div className="expense-page"><div className="party-feedback party-error">Select a business before recording expenses.</div></div>;
 
   return <div className="expense-page">
     <div className="expense-heading">
@@ -141,6 +170,7 @@ export default function ExpenseManager(){
           <div className="expense-search"><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search expense or voucher"/></div>
           <div className="expense-filter"><Filter size={14}/><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="ALL">All records</option><option value="DRAFT">Drafts</option><option value="POSTED">Posted</option></select></div>
         </div>
+        {localDrafts.length>0&&<div className="expense-local-drafts"><strong>Device-only drafts ({localDrafts.length})</strong><span>These are saved locally and are not in the cloud ledger yet. Reconnect to sync them as cloud drafts.</span>{localDrafts.map(d=>{const p=JSON.parse(d.payload_json) as {date:string;description:string;amountPaise:number};return <div className="expense-local-row" key={d.id}><span>{p.description} · {p.date}</span><strong>{fmt(p.amountPaise)}</strong></div>;})}</div>}
         {loading?<div className="party-empty"><RefreshCw className="spin"/>Loading expenses…</div>:visible.length===0?<div className="party-empty"><ReceiptText size={25}/><strong>No expenses found</strong><span>Save an expense draft to start the register.</span></div>:
           <div className="party-table-scroll"><table className="party-table"><thead><tr><th>Voucher</th><th>Date</th><th>Description</th><th>Category</th><th>Paid from</th><th>Amount</th><th>Status / action</th></tr></thead><tbody>
             {visible.map(e=><tr key={e.id}>
