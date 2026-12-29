@@ -188,3 +188,74 @@ h1 { font: 800 27px system-ui, sans-serif; letter-spacing: -.04em; margin: 0; co
   .auth-session-bar { justify-content: space-between; padding: 0 12px; }
   .auth-user-email { max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+
+/* Customer and supplier management */
+.party-page { display: grid; gap: 18px; }
+.party-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; }
+.party-heading h2 { margin: 5px 0 4px; color: #25382d; font-size: 25px; letter-spacing: -.04em; }
+.party-heading p { margin: 0; color: #87958b; font-size: 12px; }
+.party-toolbar { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid #e8eee9; border-radius: 11px; background: #fff; }
+.party-search { flex: 1; min-width: 160px; display: flex; align-items: center; gap: 9px; color: #8b9a90; }
+.party-search input { width: 100%; border: 0; outline: 0; color: #34463a; background: transparent; font-size: 12px; }
+.party-search input::placeholder { color: #a4afa8; }
+.sync-indicator { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 10px; font-weight: 700; }
+.sync-indicator.is-online { color: #278451; }
+.sync-indicator.is-offline { color: #b0782b; }
+.sync-button { min-height: 34px; white-space: nowrap; }
+.party-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.party-summary > div { display: grid; gap: 7px; padding: 14px 16px; border: 1px solid #e8eee9; border-radius: 10px; background: #fff; }
+.party-summary span { color: #89968e; font-size: 10px; }
+.party-summary strong { color: #2c4133; font-size: 17px; font-weight: 700; }
+.party-table-panel { overflow: hidden; min-height: 250px; }
+.party-table-scroll { overflow-x: auto; }
+.party-table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+.party-table th { padding: 13px 16px; border-bottom: 1px solid #edf1ed; color: #96a198; background: #fbfcfb; font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.party-table td { padding: 14px 16px; border-bottom: 1px solid #f0f3f0; color: #637268; font-size: 11px; }
+.party-table tr:last-child td { border-bottom: 0; }
+.party-table td:first-child { min-width: 190px; }
+.party-table td:first-child strong { display: block; color: #304438; font-size: 12px; }
+.party-table td:first-child small { display: block; max-width: 240px; margin-top: 4px; overflow: hidden; color: #9aa59d; text-overflow: ellipsis; }
+.party-money { color: #304438 !important; font-variant-numeric: tabular-nums; font-weight: 700; }
+.party-sync-tag { display: inline-flex; padding: 4px 7px; border-radius: 20px; color: #397d51; background: #edf7ef; font-size: 9px; font-weight: 700; }
+.party-row-actions { display: flex; justify-content: flex-end; gap: 5px; }
+.party-row-actions button,.party-modal-heading > button { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid #e9efea; border-radius: 7px; color: #738278; background: #fff; }
+.party-row-actions button:hover,.party-modal-heading > button:hover { color: #25834e; border-color: #b9d9c2; }
+.party-empty { min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 30px; color: #8c9a90; text-align: center; font-size: 11px; }
+.party-empty strong { color: #405347; font-size: 13px; }
+.party-empty > span { max-width: 370px; line-height: 1.6; }
+.party-empty .secondary-button { margin-top: 7px; }
+.party-feedback { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 8px; font-size: 11px; line-height: 1.5; }
+.party-feedback button { flex: 0 0 auto; display: grid; place-items: center; border: 0; background: transparent; color: inherit; }
+.party-error { color: #9b443d; background: #fff1ef; border: 1px solid #f3d8d4; }
+.party-notice { color: #2c7549; background: #eff8f1; border: 1px solid #d9ecdd; }
+.party-modal-backdrop { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; padding: 18px; background: #14241bb0; }
+.party-modal { width: min(100%, 600px); max-height: min(92vh, 780px); overflow-y: auto; padding: 23px; border: 1px solid #e6ede7; border-radius: 14px; background: #fff; box-shadow: 0 24px 80px #10271940; }
+.party-modal-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+.party-modal-heading h3 { margin: 0; color: #2d4034; font-size: 18px; }
+.party-modal-heading p { margin: 6px 0 0; color: #8c9990; font-size: 10px; }
+.party-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; }
+.party-form label { display: grid; gap: 6px; color: #56675c; font-size: 10px; font-weight: 700; }
+.party-form input,.party-form textarea { width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid #e2eae3; border-radius: 7px; outline: none; color: #304438; background: #fcfdfc; font: inherit; font-size: 11px; resize: vertical; }
+.party-form input:focus,.party-form textarea:focus { border-color: #71b184; box-shadow: 0 0 0 3px #71b18420; }
+.party-full { grid-column: 1 / -1; }
+.party-balance-help { grid-column: 1 / -1; margin: -4px 0 0; color: #89968e; font-size: 10px; line-height: 1.5; }
+.party-form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px; }
+.party-form-actions .primary-button,.party-form-actions .secondary-button { min-height: 36px; }
+.spin { animation: auth-spin .8s linear infinite; }
+@media (max-width: 700px) {
+  .party-heading { align-items: flex-start; }
+  .party-toolbar { flex-wrap: wrap; }
+  .party-search { flex-basis: 100%; }
+  .party-summary { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+  .party-summary > div { padding: 11px; }
+  .party-summary strong { font-size: 14px; }
+}
+@media (max-width: 480px) {
+  .party-heading { flex-direction: column; align-items: stretch; }
+  .party-heading .primary-button { align-self: flex-start; }
+  .party-summary { grid-template-columns: 1fr 1fr; }
+  .party-form { grid-template-columns: 1fr; }
+  .party-full { grid-column: auto; }
+  .party-modal { padding: 18px; }
+}
