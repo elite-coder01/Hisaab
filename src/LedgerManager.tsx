@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, Banknote, BookOpen, CalendarDays, Cloud, CloudOff, Download, RefreshCw, Search, Scale, Users, Wallet } from "lucide-react";
+import { Activity, Banknote, BookOpen, Cloud, CloudOff, Download, RefreshCw, Search, Scale, Users, Wallet } from "lucide-react";
 import { useActiveCompany } from "./AuthGate";
 import { supabase } from "./lib/supabase";
 
@@ -81,7 +81,6 @@ export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER
   const bankRows=journalRows.filter(r=>lines.some(l=>l.id===r.id&&accounts.find(a=>a.id===l.account_id)?.code==="1010"));
   const visibleRows=(tab==="CASH"?cashRows:tab==="BANK"?bankRows:accountRows).filter(r=>!search||[r.voucher,r.description,r.source].join(" ").toLowerCase().includes(search.toLowerCase()));
   const normal=activeAccount&&(activeAccount.account_type==="ASSET"||activeAccount.account_type==="EXPENSE")?"DEBIT":"CREDIT";
-  const totalDebit=visibleRows.reduce((n,r)=>n+r.debit,0),totalCredit=visibleRows.reduce((n,r)=>n+r.credit,0);
   const trial=useMemo(()=>accounts.filter(a=>a.is_active).map(a=>{
     const rows=journalRows.filter(r=>lines.some(l=>l.id===r.id&&l.account_id===a.id));
     return {account:a,debit:rows.reduce((n,r)=>n+r.debit,0),credit:rows.reduce((n,r)=>n+r.credit,0)};
