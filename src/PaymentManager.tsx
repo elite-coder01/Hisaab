@@ -41,8 +41,12 @@ export default function PaymentManager(){
 
   const load=useCallback(async()=>{
     if(!company?.companyId)return;
-    const local=await listLocalDocumentDrafts(company.companyId,"PAYMENT");
-    setLocalDrafts(local);
+    try{
+      if("__TAURI_INTERNALS__" in window){
+        const local=await listLocalDocumentDrafts(company.companyId,"PAYMENT");
+        setLocalDrafts(local);
+      }else setLocalDrafts([]);
+    }catch{setLocalDrafts([]);}
     if(!navigator.onLine||!supabase)return;
     const [c,s,sales,purchases,pay,alloc]=await Promise.all([
       supabase.from("customers").select("id,name,phone").eq("company_id",company.companyId).is("deleted_at",null).order("name"),
@@ -70,8 +74,10 @@ export default function PaymentManager(){
     if(!company?.companyId){setError("Select a business first.");return;}
     const paise=Math.round((Number(amount)||0)*100);
     if(!partyId||!invoiceId||paise<=0){setError("Select a party, invoice and valid amount before saving.");return;}
-    await saveLocalDocumentDraft(company.companyId,"PAYMENT",crypto.randomUUID(),{type,partyId,invoiceId,amountPaise:paise,method,date,reference,notes});
-    setNotice("Payment draft saved on this device. It is not posted to the ledger.");setError("");await load();
+    try{
+      await saveLocalDocumentDraft(company.companyId,"PAYMENT",crypto.randomUUID(),{type,partyId,invoiceId,amountPaise:paise,method,date,reference,notes});
+      setNotice("Payment draft saved on this device. It is not posted to the ledger.");setError("");await load();
+    }catch(e){setError(e instanceof Error?e.message:"Could not save the local payment draft.");}
   }
   function useDeviceDraft(draft:LocalDocumentDraft){
     const p=JSON.parse(draft.payload_json) as {type:"RECEIPT"|"PAYMENT";partyId:string;invoiceId:string;amountPaise:number;method:string;date:string;reference:string;notes:string};
