@@ -15,6 +15,12 @@ pub fn run() {
             sql: include_str!("../migrations/002_party_cache_indexes.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 3,
+            description: "create_local_document_drafts",
+            sql: include_str!("../migrations/003_local_document_drafts.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()
