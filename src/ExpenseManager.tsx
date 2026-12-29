@@ -34,8 +34,12 @@ export default function ExpenseManager(){
 
   const load=useCallback(async()=>{
     if(!company?.companyId)return;
-    const local = await listLocalDocumentDrafts(company.companyId,"EXPENSE");
-    setLocalDrafts(local);
+    try{
+      if("__TAURI_INTERNALS__" in window){
+        const local = await listLocalDocumentDrafts(company.companyId,"EXPENSE");
+        setLocalDrafts(local);
+      }else setLocalDrafts([]);
+    }catch{setLocalDrafts([]);}
     if(!navigator.onLine||!supabase)return;
     const [accounts,cash,rows]=await Promise.all([
       supabase.from("accounts").select("id,code,name,account_type").eq("company_id",company.companyId).eq("account_type","EXPENSE").eq("is_active",true).not("code","in","(5000,5200)").order("code"),
@@ -50,7 +54,7 @@ export default function ExpenseManager(){
 
   useEffect(()=>{let alive=true;setLoading(true);load().catch(e=>alive&&setError(e.message||"Could not load expenses.")).finally(()=>alive&&setLoading(false));return()=>{alive=false;};},[load]);
   const syncLocalDrafts=useCallback(async()=>{
-    if(!company?.companyId||!supabase||!navigator.onLine)return;
+    if(!company?.companyId||!supabase||!navigator.onLine||!("__TAURI_INTERNALS__" in window))return;
     const drafts=await listLocalDocumentDrafts(company.companyId,"EXPENSE");
     for(const draft of drafts){
       try{
