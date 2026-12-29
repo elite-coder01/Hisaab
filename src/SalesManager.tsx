@@ -8,7 +8,7 @@ type Product = { id:string; name:string; sku:string; unit_name:string; sale_pric
 type Sale = {
   id:string; invoice_number:string; customer_id:string|null; invoice_date:string; due_date:string|null;
   status:string; subtotal_paise:number; discount_paise:number; tax_paise:number; total_paise:number;
-  notes:string; tax_mode:string; supply_type:string; payment_mode:string; payment_method:string; paid_paise:number;
+  notes:string; tax_mode:string; supply_type:string; place_of_supply_state_code:string; payment_mode:string; payment_method:string; paid_paise:number;
 };
 type Line = { key:string; product_id:string; description:string; quantity:string; unit_price:string; discount:string; tax_rate:string; hsn_code:string };
 type SaleItem = { id:string; product_id:string|null; description:string; quantity:number; unit_price_paise:number; discount_paise:number; tax_paise:number; line_total_paise:number; tax_rate_bps:number; tax_type:string };
@@ -33,7 +33,7 @@ function totals(lines:Line[],taxMode:string) {
 
 export default function SalesManager(_props:Props) {
   const company=useActiveCompany();
-  const [customers,setCustomers]=useState<Customer[]>([]);
+  const [customers,setCustomers]=useState<Customer[]>([]);\n  const [business,setBusiness]=useState<CompanyInfo>({legal_name:"",phone:"",email:"",address:"",gstin:""});
   const [products,setProducts]=useState<Product[]>([]);
   const [sales,setSales]=useState<Sale[]>([]);
   const [items,setItems]=useState<SaleItem[]>([]);
@@ -68,7 +68,7 @@ export default function SalesManager(_props:Props) {
     const [c,p,s]=await Promise.all([
       supabase.from("customers").select("id,name,phone,address").eq("company_id",company.companyId).is("deleted_at",null).order("name"),
       supabase.from("products").select("id,name,sku,unit_name,sale_price_paise,track_inventory").eq("company_id",company.companyId).is("deleted_at",null).order("name"),
-      supabase.from("sales").select("id,invoice_number,customer_id,invoice_date,due_date,status,subtotal_paise,discount_paise,tax_paise,total_paise,notes,tax_mode,supply_type,payment_mode,payment_method,paid_paise").eq("company_id",company.companyId).order("created_at",{ascending:false}).limit(100),
+      supabase.from("sales").select("id,invoice_number,customer_id,invoice_date,due_date,status,subtotal_paise,discount_paise,tax_paise,total_paise,notes,tax_mode,supply_type,place_of_supply_state_code,payment_mode,payment_method,paid_paise").eq("company_id",company.companyId).order("created_at",{ascending:false}).limit(100),
     ]);
     if(c.error)throw c.error;if(p.error)throw p.error;if(s.error)throw s.error;
     setCustomers(c.data??[]);setProducts(p.data??[]);setSales((s.data??[]) as Sale[]);
@@ -92,7 +92,7 @@ export default function SalesManager(_props:Props) {
     setMode(sale.status==="DRAFT"?"editor":"view");
     setCustomerId(sale.customer_id??"");setInvoiceDate(sale.invoice_date);setDueDate(sale.due_date??"");
     setTaxMode(sale.tax_mode??"NON_GST");setSupplyType(sale.supply_type??"INTRA");
-    setStateCode("");setPaymentMode(sale.payment_mode??"CREDIT");setPaymentMethod(sale.payment_method??"CASH");
+    setStateCode(sale.place_of_supply_state_code??"");setPaymentMode(sale.payment_mode??"CREDIT");setPaymentMethod(sale.payment_method??"CASH");
     setPaidAmount(((sale.paid_paise??0)/100).toFixed(2));setNotes(sale.notes??"");
     setLines((r.data??[]).map((it:any)=>({key:it.id,product_id:it.product_id??"",description:it.description,quantity:String(it.quantity),unit_price:(it.unit_price_paise/100).toFixed(2),discount:(it.discount_paise/100).toFixed(2),tax_rate:String(it.tax_rate_bps),hsn_code:""})));
   }
@@ -131,7 +131,7 @@ export default function SalesManager(_props:Props) {
         if(posted.error)throw posted.error;
         setNotice("Invoice posted: "+posted.data.invoice_number);
         await load();
-        const refreshed=await supabase.from("sales").select("id,invoice_number,customer_id,invoice_date,due_date,status,subtotal_paise,discount_paise,tax_paise,total_paise,notes,tax_mode,supply_type,payment_mode,payment_method,paid_paise").eq("company_id",company.companyId).eq("id",saved.data).single();
+        const refreshed=await supabase.from("sales").select("id,invoice_number,customer_id,invoice_date,due_date,status,subtotal_paise,discount_paise,tax_paise,total_paise,notes,tax_mode,supply_type,place_of_supply_state_code,payment_mode,payment_method,paid_paise").eq("company_id",company.companyId).eq("id",saved.data).single();
         if(!refreshed.error)await openSale(refreshed.data as Sale);
       } else {
         setNotice("Draft saved successfully.");
@@ -207,9 +207,9 @@ export default function SalesManager(_props:Props) {
         </aside>
       </div>
       {mode==="view"&&selected?.status==="POSTED"&&<section className="panel sales-print-document">
-        <div className="sales-print-head"><div><h2>{company?.companyName??"Business"}</h2><span>Sales Invoice</span></div><strong>{selected.invoice_number}</strong></div>
-        <div className="sales-print-meta"><div><b>Bill to</b><br/>{selectedCustomer?.name??"Customer"}<br/>{selectedCustomer?.address??""}</div><div><b>Invoice date</b><br/>{selected.invoice_date}<br/><b>Due date</b><br/>{selected.due_date??"—"}</div></div>
-        <table className="sales-print-table"><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Tax</th><th>Total</th></tr></thead><tbody>{items.map(it=><tr key={it.id}><td>{it.description}</td><td>{it.quantity}</td><td>{rupees(it.unit_price_paise)}</td><td>{rupees(it.tax_paise)}</td><td>{rupees(it.line_total_paise)}</td></tr>)}</tbody></table>
+        <div className="sales-print-head"><div><h2>{business.legal_name||company?.companyName||"Business"}</h2><span>{business.address}</span><span>{business.phone}{business.email?" · "+business.email:""}</span>{selected.tax_mode==="GST"&&<span>GSTIN: {business.gstin}</span>}<span>Sales Invoice · {selected.tax_mode==="GST"?"Tax Invoice":"Non-GST Invoice"}</span></div><strong>{selected.invoice_number}</strong></div>
+        <div className="sales-print-meta"><div><b>Bill to</b><br/>{selectedCustomer?.name??"Customer"}<br/>{selectedCustomer?.address??""}</div><div><b>Invoice date</b><br/>{selected.invoice_date}<br/><b>Due date</b><br/>{selected.due_date??"—"}{selected.tax_mode==="GST"&&<><br/><b>Place of supply</b><br/>{selected.place_of_supply_state_code} · {selected.supply_type==="INTER"?"IGST":"CGST + SGST"}</>}</div></div>
+        <table className="sales-print-table"><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Discount</th><th>Tax</th><th>Total</th></tr></thead><tbody>{items.map(it=><tr key={it.id}><td>{it.description}</td><td>{it.quantity}</td><td>{rupees(it.unit_price_paise)}</td><td>{rupees(it.discount_paise)}</td><td>{rupees(it.tax_paise)}{it.tax_type!=="NONE"?" · "+it.tax_type:""}</td><td>{rupees(it.line_total_paise)}</td></tr>)}</tbody></table>
         <div className="sales-print-total"><div>Subtotal: {rupees(selected.subtotal_paise)}</div><div>Discount: {rupees(selected.discount_paise)}</div><div>Tax: {rupees(selected.tax_paise)}</div><strong>Total: {rupees(selected.total_paise)}</strong><div>Paid: {rupees(selected.paid_paise)}</div><div>Balance: {rupees(selected.total_paise-selected.paid_paise)}</div></div>
         <p className="sales-print-notes">{selected.notes}</p>
       </section>}
