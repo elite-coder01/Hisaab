@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Archive, Boxes, Cloud, CloudOff, Package, Pencil, Plus, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
+import { Archive, Boxes, Cloud, CloudOff, History, Package, Pencil, Plus, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useActiveCompany } from "./AuthGate";
 import { getLocalDatabase } from "./lib/localDb";
 import { supabase } from "./lib/supabase";
@@ -139,6 +139,7 @@ export default function ProductsInventoryManager(_props: Props) {
   const [notice, setNotice] = useState("");
   const [productOpen, setProductOpen] = useState(false);
   const [stockOpen, setStockOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [selected, setSelected] = useState<Product | null>(null);
   const [saving, setSaving] = useState(false);
@@ -204,7 +205,7 @@ export default function ProductsInventoryManager(_props: Props) {
       if (!userId) return;
       const db = await getLocalDatabase();
       const queue = await db.select<QueueRow[]>(
-        "SELECT operation_id,entity_type,entity_id,payload_json,base_version,status FROM sync_outbox WHERE company_id=? AND entity_type IN ('product','stock_movement') AND status='PENDING' ORDER BY created_at ASC",
+        "SELECT operation_id,entity_type,entity_id,payload_json,base_version,status FROM sync_outbox WHERE company_id=? AND entity_type IN ('product','stock_movement') AND status='PENDING' ORDER BY CASE entity_type WHEN 'product' THEN 0 ELSE 1 END, created_at ASC",
         [company.companyId],
       );
       for (const op of queue) {
@@ -259,7 +260,7 @@ export default function ProductsInventoryManager(_props: Props) {
           const retryable = /network|fetch|timeout|offline|temporar|gateway/i.test(failure);
           await db.execute("UPDATE sync_outbox SET status=?,last_error=? WHERE operation_id=?", [retryable ? "PENDING" : "REJECTED",failure,op.operation_id]);
           setError(failure);
-          if (retryable) break;
+          break;
         }
       }
       await loadLocal();
@@ -482,7 +483,7 @@ export default function ProductsInventoryManager(_props: Props) {
               <td><strong className={stock.quantity<0?"stock-negative":""}>{p.track_inventory?stock.quantity.toLocaleString("en-IN",{maximumFractionDigits:3}):"Not tracked"} {p.track_inventory?p.unit_name:""}</strong></td>
               <td className="party-money">{p.track_inventory?currency.format(stock.averageCost/100):"—"}</td>
               <td><span className="party-sync-tag">{Number(p._serverVersion??0)>0?"Synced":"Pending"}</span></td>
-              <td><div className="party-row-actions"><button aria-label={`Edit ${p.name}`} onClick={()=>openEditProduct(p)}><Pencil size={15}/></button>{p.track_inventory&&<button aria-label={`Adjust stock for ${p.name}`} onClick={()=>openStock(p)}><Boxes size={15}/></button>}<button aria-label={`Archive ${p.name}`} onClick={()=>void archiveProduct(p)}><Archive size={15}/></button></div></td>
+              <td><div className="party-row-actions"><button aria-label={`Edit ${p.name}`} onClick={()=>openEditProduct(p)}><Pencil size={15}/></button>{p.track_inventory&&<button aria-label={`Adjust stock for ${p.name}`} onClick={()=>openStock(p)}><Boxes size={15}/></button>}{p.track_inventory&&<button aria-label={`Stock history for ${p.name}`} onClick={()=>{setSelected(p);setHistoryOpen(true);}}><History size={15}/></button>}<button aria-label={`Archive ${p.name}`} onClick={()=>void archiveProduct(p)}><Archive size={15}/></button></div></td>
             </tr>;})}
           </tbody></table></div>
         )}
@@ -498,11 +499,20 @@ export default function ProductsInventoryManager(_props: Props) {
             <label>Unit<select value={form.unit} onChange={(e)=>setForm({...form,unit:e.target.value})}>{units.map((u)=><option key={u} value={u}>{u}</option>)}</select></label>
             <label>Sale price (₹)<input type="number" min="0" step="0.01" required value={form.salePrice} onChange={(e)=>setForm({...form,salePrice:e.target.value})}/></label>
             <label>Purchase price (₹)<input type="number" min="0" step="0.01" required value={form.purchasePrice} onChange={(e)=>setForm({...form,purchasePrice:e.target.value})}/></label>
-            {!editing&&<label>Opening stock<input type="number" min="0" step="0.001" value={form.openingQty} onChange={(e)=>setForm({...form,openingQty:e.target.value})}/></label>}
+            {!editing&&form.track&&<label>Opening stock<input type="number" min="0" step="0.001" value={form.openingQty} onChange={(e)=>setForm({...form,openingQty:e.target.value})}/></label>}
             <label className="inventory-toggle"><input type="checkbox" checked={form.track} onChange={(e)=>setForm({...form,track:e.target.checked})}/> Track inventory</label>
             {error&&<div className="auth-message error-message party-full">{error}</div>}
             <div className="party-form-actions"><button type="button" className="secondary-button" onClick={()=>setProductOpen(false)}>Cancel</button><button type="submit" className="primary-button" disabled={saving}>{saving?"Saving…":editing?"Save changes":"Add product"}</button></div>
           </form>
+        </section>
+      </div>}
+      {historyOpen&&selected&&<div className="party-modal-backdrop" role="presentation" onMouseDown={(e)=>{if(e.target===e.currentTarget)setHistoryOpen(false);}}>
+        <section className="party-modal inventory-history-modal" role="dialog" aria-modal="true" aria-labelledby="history-modal-title">
+          <div className="party-modal-heading"><div><h3 id="history-modal-title">Stock history · {selected.name}</h3><p>Recorded stock movements, including locally queued entries.</p></div><button onClick={()=>setHistoryOpen(false)} aria-label="Close"><X size={18}/></button></div>
+          <div className="party-table-scroll"><table className="party-table"><thead><tr><th>Date</th><th>Movement</th><th>Quantity</th><th>Unit cost</th><th>Reason</th></tr></thead><tbody>
+            {movements.filter((m)=>m.product_id===selected.id).sort((a,b)=>b.created_at.localeCompare(a.created_at)).map((m)=><tr key={m.id}><td>{new Date(m.created_at).toLocaleString("en-IN")}</td><td>{m.movement_type}</td><td className="party-money">{m.quantity_delta>0?"+":""}{m.quantity_delta} {selected.unit_name}</td><td>{currency.format(m.unit_cost_paise/100)}</td><td>{m.reason||"—"}</td></tr>)}
+            {movements.every((m)=>m.product_id!==selected.id)&&<tr><td colSpan={5}>No stock movements recorded.</td></tr>}
+          </tbody></table></div>
         </section>
       </div>}
       {stockOpen&&selected&&<div className="party-modal-backdrop" role="presentation" onMouseDown={(e)=>{if(e.target===e.currentTarget)setStockOpen(false);}}>
