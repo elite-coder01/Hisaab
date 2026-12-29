@@ -302,3 +302,7 @@ h1 { font: 800 27px system-ui, sans-serif; letter-spacing: -.04em; margin: 0; co
   .inventory-filter select { flex: 1; }
   .inventory-status button { margin-left: 0; }
 }
+
+.inventory-history-modal { max-height: min(82vh, 720px); }
+.inventory-history-modal .party-table-scroll { max-height: 55vh; overflow: auto; }
+.inventory-history-modal .party-table td { white-space: normal; }
