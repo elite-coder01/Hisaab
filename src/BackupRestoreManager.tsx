@@ -48,7 +48,8 @@ function bufferSource(value: Uint8Array): ArrayBuffer {
   const copy = new Uint8Array(value.byteLength);
   copy.set(value);
   return copy.buffer;
-}\nfunction isRecord(value: unknown): value is Record<string, unknown> {
+}
+function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 async function deriveKey(password: string, salt: Uint8Array) {
