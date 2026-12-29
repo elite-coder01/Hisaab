@@ -99,18 +99,10 @@ jobs:
         run: |
           set -euo pipefail
           activity="$(find src-tauri/gen/android/app/src/main/java -name MainActivity.kt -print -quit)"
-          tauri_activity="$(find src-tauri/gen/android/app/src/main/java -name TauriActivity.kt -print -quit)"
           test -n "$activity" || { echo "Tauri Android MainActivity.kt was not generated"; exit 1; }
-          test -n "$tauri_activity" || { echo "Tauri Android TauriActivity.kt was not generated"; exit 1; }
 
           package_name="$(sed -n 's/^package[[:space:]]\+//p' "$activity" | head -n 1)"
-          tauri_package="$(sed -n 's/^package[[:space:]]\+//p' "$tauri_activity" | head -n 1)"
           test -n "$package_name" || { echo "Could not detect MainActivity package"; exit 1; }
-          test "$package_name" = "$tauri_package" || {
-            echo "TauriActivity package ($tauri_package) does not match MainActivity package ($package_name)"
-            exit 1
-          }
-
           cat > "$activity" <<EOF
           package $package_name
 
@@ -131,7 +123,7 @@ jobs:
             echo "Invalid TauriActivity import detected"
             exit 1
           fi
-          echo "Transparent status bar configured; TauriActivity resolved from the generated app package."
+          echo "Transparent status bar configured; Tauri generates TauriActivity during the Android build."
 
       - name: Build Android debug APK
         env:
