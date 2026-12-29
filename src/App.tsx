@@ -14,6 +14,7 @@ import SalesManager from "./SalesManager";
 import PurchaseManager from "./PurchaseManager";
 import PaymentManager from "./PaymentManager";
 import ExpenseManager from "./ExpenseManager";
+import LedgerManager from "./LedgerManager";
 
 type NavItem = { label: string; icon: typeof LayoutDashboard };
 
@@ -107,7 +108,7 @@ function App() {
         </header>
 
         <div className="page-content">
-          {active === "Customers" || active === "Suppliers" ? <PartyManager kind={active === "Customers" ? "customers" : "suppliers"} /> : active === "Inventory" ? <ProductsInventoryManager /> : active === "Sales" ? <SalesManager /> : active === "Purchase" ? <PurchaseManager /> : active === "Payments" ? <PaymentManager /> : active === "Expenses" ? <ExpenseManager /> : <>
+          {active === "Customers" || active === "Suppliers" ? <PartyManager kind={active === "Customers" ? "customers" : "suppliers"} /> : active === "Inventory" ? <ProductsInventoryManager /> : active === "Sales" ? <SalesManager /> : active === "Purchase" ? <PurchaseManager /> : active === "Payments" ? <PaymentManager /> : active === "Expenses" ? <ExpenseManager /> : active === "Ledger" ? <LedgerManager /> : <>
           <section className="welcome-row">
             <div>
               <div className="eyebrow">BUSINESS OVERVIEW</div>
