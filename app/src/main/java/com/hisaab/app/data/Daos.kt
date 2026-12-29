@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
  @Insert suspend fun insert(party:PartyEntity):Long
  @Query("UPDATE parties SET name=:name,phone=:phone,address=:address,gstin=:gstin,openingBalancePaise=:opening,balanceType=:balanceType WHERE id=:id")
  suspend fun update(id:Long,name:String,phone:String,address:String,gstin:String,opening:Long,balanceType:String)
+ @Query("SELECT COUNT(*) FROM transactions WHERE partyId=:id AND isCancelled=0") suspend fun linkedTransactions(id:Long):Int
  @Query("DELETE FROM parties WHERE id=:id") suspend fun delete(id:Long)
 }
 @Dao interface ProductDao {
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.Flow
  @Query("UPDATE products SET name=:name,sku=:sku,unit=:unit,salePricePaise=:sale,purchasePricePaise=:purchase,stockMilli=:stock,lowStockMilli=:low WHERE id=:id")
  suspend fun update(id:Long,name:String,sku:String,unit:String,sale:Long,purchase:Long,stock:Long,low:Long)
  @Query("UPDATE products SET stockMilli=stockMilli+:delta WHERE id=:id") suspend fun adjustStock(id:Long,delta:Long)
+ @Query("SELECT COUNT(*) FROM transactions WHERE productId=:id AND isCancelled=0") suspend fun linkedTransactions(id:Long):Int
  @Query("DELETE FROM products WHERE id=:id") suspend fun delete(id:Long)
 }
 @Dao interface TransactionDao {
