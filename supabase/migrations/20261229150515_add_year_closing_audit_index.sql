@@ -1,1 +1,0 @@
-CREATE INDEX IF NOT EXISTS year_closings_closed_by_idx ON public.year_closings(closed_by);
