@@ -17,7 +17,6 @@ export default function PaymentManager(){
   const [suppliers,setSuppliers]=useState<Party[]>([]);
   const [invoices,setInvoices]=useState<Invoice[]>([]);
   const [payments,setPayments]=useState<Payment[]>([]);
-  const [allocations,setAllocations]=useState<any[]>([]);
   const [partyId,setPartyId]=useState("");
   const [invoiceId,setInvoiceId]=useState("");
   const [amount,setAmount]=useState("");
@@ -52,10 +51,9 @@ export default function PaymentManager(){
     setCustomers(c.data??[]);setSuppliers(s.data??[]);
     const sums=new Map<string,number>();
     for(const a of alloc.data??[]){const id=a.sale_id??a.purchase_id;if(id)sums.set(id,(sums.get(id)??0)+a.amount_paise);}
-    setAllocations(alloc.data??[]);
     setInvoices([
-      ...(sales.data??[]).map(x=>({id:x.id,number:x.invoice_number,party_id:x.customer_id,date:x.invoice_date,total:x.total_paise,allocated:sums.get(x.id)??0,kind:"RECEIPT" as const})),
-      ...(purchases.data??[]).map(x=>({id:x.id,number:x.bill_number,party_id:x.supplier_id,date:x.bill_date,total:x.total_paise,allocated:sums.get(x.id)??0,kind:"PAYMENT" as const})),
+      ...(sales.data??[]).map(x=>({id:x.id,number:x.invoice_number,party_id:x.customer_id??"",date:x.invoice_date,total:x.total_paise,allocated:sums.get(x.id)??0,kind:"RECEIPT" as const})),
+      ...(purchases.data??[]).map(x=>({id:x.id,number:x.bill_number,party_id:x.supplier_id??"",date:x.bill_date,total:x.total_paise,allocated:sums.get(x.id)??0,kind:"PAYMENT" as const})),
     ]);
     setPayments((pay.data??[]) as Payment[]);
   },[company?.companyId]);
