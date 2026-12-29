@@ -9,6 +9,7 @@ import { cloudConfigured } from "./lib/supabase";
 import { getLocalDatabase } from "./lib/localDb";
 import { useActiveCompany } from "./AuthGate";
 import PartyManager from "./PartyManager";
+import ProductsInventoryManager from "./ProductsInventoryManager";
 
 type NavItem = { label: string; icon: typeof LayoutDashboard };
 
@@ -102,7 +103,7 @@ function App() {
         </header>
 
         <div className="page-content">
-          {active === "Customers" || active === "Suppliers" ? <PartyManager kind={active === "Customers" ? "customers" : "suppliers"} /> : <>
+          {active === "Customers" || active === "Suppliers" ? <PartyManager kind={active === "Customers" ? "customers" : "suppliers"} /> : active === "Inventory" ? <ProductsInventoryManager /> : <>
           <section className="welcome-row">
             <div>
               <div className="eyebrow">BUSINESS OVERVIEW</div>
