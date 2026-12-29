@@ -18,7 +18,7 @@ const csvCell=(v:unknown)=>'"'+String(v??"").replace(/"/g,'""')+'"';
 // Accounting views read posted journals only; draft documents never affect balances.
 export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER"|"CASH"|"BANK"|"TRIAL"|"PARTY"}){
   const company=useActiveCompany();
-  const [tab,setTab]=useState<"LEDGER"|"CASH"|"BANK"|"TRIAL"|"PARTY">(initialTab);
+  const [tab,setTab]=useState<"LEDGER"|"CASH"|"BANK"|"TRIAL"|"PARTY"|"PL"|"BALANCE">(initialTab);
   const [accounts,setAccounts]=useState<Account[]>([]);
   const [lines,setLines]=useState<JournalLine[]>([]);
   const [entries,setEntries]=useState<JournalEntry[]>([]);
@@ -40,7 +40,7 @@ export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER
     const a=await supabase.from("accounts").select("id,code,name,account_type,is_active").eq("company_id",company.companyId).order("code");
     if(a.error)throw a.error;
     const journalLines:JournalLine[]=[];
-    for(let offset=0;offset<5000;offset+=1000){
+    for(let offset=0;;offset+=1000){
       const page=await supabase.from("journal_lines").select("id,account_id,description,debit_paise,credit_paise,journal_entry_id").eq("company_id",company.companyId).range(offset,offset+999);
       if(page.error)throw page.error;
       const batch=(page.data??[]) as JournalLine[];
@@ -70,15 +70,16 @@ export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER
   const journalRows=useMemo(()=>{
     const rows:LedgerRow[]=lines.flatMap(line=>{
       const e=entryMap.get(line.journal_entry_id);
-      if(!e||e.entry_date<from||e.entry_date>to)return [];
+      if(!e||e.entry_date>to)return [];
       return [{id:line.id,date:e.entry_date,voucher:e.entry_number,description:line.description||e.memo,debit:Number(line.debit_paise),credit:Number(line.credit_paise),source:e.source_type}];
     });
     return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.voucher.localeCompare(b.voucher));
   },[lines,entryMap,from,to]);
   const activeAccount=accounts.find(a=>a.id===accountId);
-  const accountRows=journalRows.filter(r=>lines.some(l=>l.id===r.id&&l.account_id===accountId));
-  const cashRows=journalRows.filter(r=>lines.some(l=>l.id===r.id&&accounts.find(a=>a.id===l.account_id)?.code==="1000"));
-  const bankRows=journalRows.filter(r=>lines.some(l=>l.id===r.id&&accounts.find(a=>a.id===l.account_id)?.code==="1010"));
+  const periodRows=journalRows.filter(r=>r.date>=from);
+  const accountRows=periodRows.filter(r=>lines.some(l=>l.id===r.id&&l.account_id===accountId));
+  const cashRows=periodRows.filter(r=>lines.some(l=>l.id===r.id&&accounts.find(a=>a.id===l.account_id)?.code==="1000"));
+  const bankRows=periodRows.filter(r=>lines.some(l=>l.id===r.id&&accounts.find(a=>a.id===l.account_id)?.code==="1010"));
   const visibleRows=(tab==="CASH"?cashRows:tab==="BANK"?bankRows:accountRows).filter(r=>!search||[r.voucher,r.description,r.source].join(" ").toLowerCase().includes(search.toLowerCase()));
   const normal=activeAccount&&(activeAccount.account_type==="ASSET"||activeAccount.account_type==="EXPENSE")?"DEBIT":"CREDIT";
   const trial=useMemo(()=>accounts.filter(a=>a.is_active).map(a=>{
@@ -141,7 +142,7 @@ export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER
   }
 
   if(!supabase)return <div className="ledger-page"><div className="party-feedback party-error">Supabase connection is not configured.</div></div>;
-  const tabs=[{id:"LEDGER",label:"Account Ledger",icon:BookOpen},{id:"CASH",label:"Cash Book",icon:Wallet},{id:"BANK",label:"Bank Book",icon:Banknote},{id:"TRIAL",label:"Trial Balance",icon:Scale},{id:"PARTY",label:"Party Ledger",icon:Users}] as const;
+  const tabs=[{id:"LEDGER",label:"Account Ledger",icon:BookOpen},{id:"CASH",label:"Cash Book",icon:Wallet},{id:"BANK",label:"Bank Book",icon:Banknote},{id:"TRIAL",label:"Trial Balance",icon:Scale},{id:"PARTY",label:"Party Ledger",icon:Users},{id:"PL",label:"Profit & Loss",icon:Activity},{id:"BALANCE",label:"Balance Sheet",icon:Scale}] as const;
   return <div className="ledger-page">
     <div className="ledger-heading"><div><div className="eyebrow">ACCOUNTING & BOOKKEEPING</div><h2>General Ledger</h2><p>Posted journal entries are the source of truth for balances.</p></div><div className={online?"payment-online":"payment-offline"}>{online?<Cloud size={15}/>:<CloudOff size={15}/>} {online?"Cloud connected":"Offline"}</div></div>
     <div className="ledger-tabs">{tabs.map(t=><button key={t.id} className={tab===t.id?"active":""} onClick={()=>setTab(t.id)}><t.icon size={15}/>{t.label}</button>)}</div>
@@ -163,6 +164,6 @@ export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER
       {loading?<div className="party-empty"><RefreshCw className="spin"/>Loading accounting data…</div>:runningRows.length===0?<div className="party-empty"><Activity size={25}/><strong>No posted ledger entries</strong><span>Posted sales, purchases, payments and expenses will appear here.</span></div>:
       <div className="party-table-scroll"><table className="party-table"><thead><tr><th>Date</th><th>Voucher</th><th>Description</th><th>Debit</th><th>Credit</th><th>Balance</th></tr></thead><tbody>{runningRows.filter(r=>!search||[r.voucher,r.description].join(" ").toLowerCase().includes(search.toLowerCase())).map(r=><tr key={r.id}><td>{r.date}</td><td><strong>{r.voucher}</strong></td><td>{r.description}</td><td className="party-money">{r.debit?fmt(r.debit):"—"}</td><td className="party-money">{r.credit?fmt(r.credit):"—"}</td><td className="party-money">{fmt(Math.abs(r.balance))} {r.balance<0?"Cr":"Dr"}</td></tr>)}</tbody></table></div>}
     </section>}
-    <div className="ledger-footnote">Reports include posted entries only. Draft vouchers are excluded. Data shown is limited to the most recent 5,000 journal lines currently loaded.</div>
+    <div className="ledger-footnote">Reports include posted entries only. Draft vouchers are excluded. All posted journal lines are paginated from the cloud. Profit & Loss uses the selected period; Balance Sheet uses balances up to the selected end date.</div>
   </div>;
 }
