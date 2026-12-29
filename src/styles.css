@@ -681,3 +681,52 @@ html, body, #root { min-height: 100%; }
   .android-bottom-nav { padding-left:2px; padding-right:2px; }
   .android-bottom-nav button { font-size:9px; }
 }
+
+
+/* HISAAB Android finance dashboard: mint canvas, emerald balance hero and compact action tiles */
+:root { --green:#269b62; --green-dark:#167347; --green-soft:#e8f6ed; }
+@media (max-width:760px) {
+  body { background:#e1f3e8; }
+  .page-content { background:#e1f3e8; }
+  .welcome-row { align-items:center; margin-bottom:15px; }
+  .welcome-row .eyebrow { color:#6b8b76; }
+  .welcome-row h1 { color:#183b28; font-size:26px; }
+  .welcome-row p { color:#71877a; }
+  .dashboard-balance-card { position:relative; overflow:hidden; margin:0 0 17px; padding:19px 18px 14px; border-radius:17px; color:#fff; background:linear-gradient(116deg,#48b878 0%,#188b59 48%,#183b55 100%); box-shadow:0 9px 22px #176c4330; }
+  .dashboard-balance-top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .dashboard-balance-top>div { display:grid; gap:7px; }
+  .dashboard-kicker { color:#d7f4e1; font-size:9px; font-weight:750; letter-spacing:.11em; }
+  .dashboard-balance-top strong { color:#fff; font-size:27px; letter-spacing:-.04em; line-height:1.1; }
+  .dashboard-balance-top small { color:#d4f0dd; font-size:10px; line-height:1.4; }
+  .dashboard-balance-icon { display:grid; place-items:center; width:39px; height:39px; flex:0 0 39px; border:1px solid #ffffff40; border-radius:13px; background:#ffffff20; }
+  .dashboard-balance-foot { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:17px; padding-top:11px; border-top:1px solid #ffffff35; color:#e1f6e8; font-size:9px; }
+  .dashboard-balance-foot span:first-child { display:flex; align-items:center; gap:6px; }
+  .dashboard-quick-section,.dashboard-cashflow { margin-bottom:16px; padding:15px 13px 13px; border:1px solid #e5eee7; border-radius:16px; background:#fff; box-shadow:0 3px 13px #234b3210; }
+  .dashboard-section-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:13px; }
+  .dashboard-section-heading h2 { margin:0; color:#294536; font-size:14px; font-weight:750; }
+  .dashboard-section-heading p { margin:4px 0 0; color:#91a096; font-size:10px; }
+  .dashboard-action-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+  .dashboard-action-grid button { display:flex; min-width:0; flex-direction:column; align-items:center; gap:8px; padding:8px 2px 5px; border:0; border-radius:11px; background:transparent; color:#53685a; }
+  .dashboard-action-grid button:active { background:#f2f8f3; }
+  .dashboard-action-grid button strong { font-size:9px; font-weight:650; white-space:nowrap; }
+  .action-tile-icon { display:grid; place-items:center; width:40px; height:40px; border-radius:12px; }
+  .action-tile-icon.sale { color:#269b62; background:#e8f6ed; }
+  .action-tile-icon.purchase { color:#2996a4; background:#e8f5f7; }
+  .action-tile-icon.party { color:#d39a36; background:#fff6df; }
+  .action-tile-icon.reports { color:#6976b7; background:#eef0fb; }
+  .cashflow-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .cashflow-grid article { display:grid; gap:6px; min-width:0; padding:12px; border-radius:11px; background:#f2f8f3; }
+  .cashflow-grid article:nth-child(2) { background:#fff1f1; }
+  .cashflow-grid article:nth-child(3) { background:#eff7f2; }
+  .cashflow-grid article:nth-child(4) { background:#f1f4fb; }
+  .cashflow-grid article span { color:#77877c; font-size:9px; font-weight:650; }
+  .cashflow-grid article strong { color:#294536; font-size:17px; letter-spacing:-.02em; }
+  .cashflow-grid article small { color:#92a096; font-size:9px; }
+  .content-grid { grid-template-columns:1fr; }
+  .quick-panel { display:none; }
+  .transaction-panel { border-radius:16px; }
+}
+@media (min-width:761px) {
+  .dashboard-balance-card { display:none; }
+  .dashboard-quick-section,.dashboard-cashflow { display:none; }
+}
