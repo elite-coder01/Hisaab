@@ -87,6 +87,30 @@ export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER
     return {account:a,debit:rows.reduce((n,r)=>n+r.debit,0),credit:rows.reduce((n,r)=>n+r.credit,0)};
   }).filter(x=>x.debit||x.credit).sort((a,b)=>a.account.code.localeCompare(b.account.code)),[accounts,journalRows,lines]);
   const trialDebit=trial.reduce((n,r)=>n+r.debit,0),trialCredit=trial.reduce((n,r)=>n+r.credit,0);
+  const reportRows=useMemo(()=>{
+    return accounts.filter(a=>a.is_active).map(account=>{
+      const accountLines=lines.filter(line=>line.account_id===account.id);
+      const selected=account.account_type==="INCOME"||account.account_type==="EXPENSE"
+        ?accountLines.filter(line=>{const e=entryMap.get(line.journal_entry_id);return !!e&&e.entry_date>=from&&e.entry_date<=to;})
+        :accountLines.filter(line=>{const e=entryMap.get(line.journal_entry_id);return !!e&&e.entry_date<=to;});
+      const debit=selected.reduce((sum,line)=>sum+Number(line.debit_paise),0);
+      const credit=selected.reduce((sum,line)=>sum+Number(line.credit_paise),0);
+      const debitNormal=account.account_type==="ASSET"||account.account_type==="EXPENSE";
+      return {account,balance:debitNormal?debit-credit:credit-debit};
+    });
+  },[accounts,lines,entryMap,from,to]);
+  const plIncome=reportRows.filter(x=>x.account.account_type==="INCOME");
+  const plExpenses=reportRows.filter(x=>x.account.account_type==="EXPENSE");
+  const totalIncome=plIncome.reduce((n,x)=>n+x.balance,0);
+  const totalExpenses=plExpenses.reduce((n,x)=>n+x.balance,0);
+  const netProfit=totalIncome-totalExpenses;
+  const balanceAssets=reportRows.filter(x=>x.account.account_type==="ASSET");
+  const balanceLiabilities=reportRows.filter(x=>x.account.account_type==="LIABILITY");
+  const balanceEquity=reportRows.filter(x=>x.account.account_type==="EQUITY");
+  const totalAssets=balanceAssets.reduce((n,x)=>n+x.balance,0);
+  const totalLiabilities=balanceLiabilities.reduce((n,x)=>n+x.balance,0);
+  const totalEquity=balanceEquity.reduce((n,x)=>n+x.balance,0)+netProfit;
+  const balanceDifference=totalAssets-totalLiabilities-totalEquity;
 
   const loadParties=useCallback(async()=>{
     if(!company?.companyId||!supabase)return;
