@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Activity, ArrowDownLeft, ArrowUpRight, Banknote, Bell, Boxes,
   ChevronDown, CircleHelp, Cloud, CreditCard, FileBarChart,
@@ -159,11 +159,11 @@ function App() {
   );
 }
 
-function MetricCard({ title, value, note, icon }: { title: string; value: string; note: string; icon: React.ReactNode }) {
+function MetricCard({ title, value, note, icon }: { title: string; value: string; note: string; icon: ReactNode }) {
   return <article className="metric-card"><div className="metric-top"><span>{title}</span><div className="metric-icon">{icon}</div></div><strong>{value}</strong><small>{note}</small></article>;
 }
 
-function QuickAction({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+function QuickAction({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return <button className="quick-action" onClick={onClick}><span className="quick-action-icon">{icon}</span><span>{label}</span><Plus size={15} className="quick-plus" /></button>;
 }
 
