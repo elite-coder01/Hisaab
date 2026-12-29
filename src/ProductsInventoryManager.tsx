@@ -373,9 +373,10 @@ export default function ProductsInventoryManager(_props: Props) {
 
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!company?.companyId || !supabase) { setError("Cloud account is not configured. Product changes need a signed-in workspace."); return; }
-    const userId = (await supabase.auth.getSession()).data.session?.user.id;
-    if (!userId) { setError("Please sign in again before saving."); return; }
+    if (!company?.companyId) return;
+    const session = supabase ? await supabase.auth.getSession() : null;
+    // Product edits are committed to SQLite first; cloud identity is only needed during sync.
+    const userId = session?.data.session?.user.id ?? "";
     const sale = Number(form.salePrice), purchase = Number(form.purchasePrice), opening = Number(form.openingQty || 0);
     if (![sale,purchase,opening].every(Number.isFinite) || sale < 0 || purchase < 0 || opening < 0 || opening > 999999999 || Math.abs(sale) > 999999999 || Math.abs(purchase) > 999999999) {
       setError("Enter valid non-negative prices and opening stock."); return;
@@ -424,7 +425,7 @@ export default function ProductsInventoryManager(_props: Props) {
 
   async function saveStock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!company?.companyId || !selected || !supabase) return;
+    if (!company?.companyId || !selected) return;
     const qty = Number(stockForm.quantity), cost = Number(stockForm.unitCost);
     if (!Number.isFinite(qty) || qty <= 0 || Math.round(qty*1000)!==qty*1000 || !Number.isFinite(cost) || cost < 0) {
       setError("Enter a valid quantity (maximum 3 decimals) and non-negative unit cost."); return;
@@ -456,9 +457,9 @@ export default function ProductsInventoryManager(_props: Props) {
     const stock = Number(stockByProduct.get(product.id)?.quantity ?? 0);
     if (stock !== 0) { setError("This product still has stock. Bring its quantity to zero before archiving."); return; }
     if (!confirm(`Archive ${product.name}? Its historical stock movements will be preserved.`)) return;
-    if (!supabase || !company?.companyId) return;
-    const userId = (await supabase.auth.getSession()).data.session?.user.id;
-    if (!userId) return;
+    if (!company?.companyId) return;
+    const session = supabase ? await supabase.auth.getSession() : null;
+    const userId = session?.data.session?.user.id ?? "";
     const db = await getLocalDatabase();
     const cached = await db.select<ProductRow[]>("SELECT entity_id,payload_json,server_version FROM cached_entities WHERE company_id=? AND entity_type='product' AND entity_id=?",[company.companyId,product.id]);
     const base = Number(cached[0]?.server_version ?? product._serverVersion ?? 0);
