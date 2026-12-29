@@ -16,7 +16,7 @@ const firstDay=()=>{const d=new Date();return new Date(d.getFullYear()-(d.getMon
 const csvCell=(v:unknown)=>'"'+String(v??"").replace(/"/g,'""')+'"';
 
 // Accounting views read posted journals only; draft documents never affect balances.
-export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER"|"CASH"|"BANK"|"TRIAL"|"PARTY"}){
+export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER"|"CASH"|"BANK"|"TRIAL"|"PARTY"|"PL"|"BALANCE"}){
   const company=useActiveCompany();
   const [tab,setTab]=useState<"LEDGER"|"CASH"|"BANK"|"TRIAL"|"PARTY"|"PL"|"BALANCE">(initialTab);
   const [accounts,setAccounts]=useState<Account[]>([]);
