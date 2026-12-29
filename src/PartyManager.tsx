@@ -30,6 +30,8 @@ type OutboxRow = {
   payload_json: string;
   base_version: number;
   status: string;
+  last_error?: string;
+  attempts?: number;
 };
 type Props = { kind: PartyKind };
 
@@ -104,6 +106,8 @@ export default function PartyManager({ kind }: Props) {
   const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
   const [syncing, setSyncing] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
+  const [rejectedOps, setRejectedOps] = useState<OutboxRow[]>([]);
+  const [resolvingId, setResolvingId] = useState<string|null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState<Party | null>(null);
@@ -128,6 +132,8 @@ export default function PartyManager({ kind }: Props) {
       [company.companyId],
     );
     setPendingCount(Number(count[0]?.count ?? 0));
+    const rejected = await db.select<OutboxRow[]>("SELECT operation_id,entity_id,payload_json,base_version,status,last_error,attempts FROM sync_outbox WHERE company_id=? AND entity_type='party' AND status='REJECTED' ORDER BY created_at ASC",[company.companyId]);
+    setRejectedOps(rejected);
   }, [company?.companyId, kind]);
 
   const syncPending = useCallback(async () => {
@@ -221,6 +227,33 @@ export default function PartyManager({ kind }: Props) {
     }
   }, [company?.companyId, loadLocal]);
 
+  async function resolveRejected(operation: OutboxRow, choice: "LOCAL"|"CLOUD") {
+    if (!company?.companyId || !supabase || !navigator.onLine || resolvingId) return;
+    let local: Party;
+    try { local = JSON.parse(operation.payload_json) as Party; } catch { setError("This rejected local record is corrupted. Its payload has been preserved."); return; }
+    if (local._kind !== kind) return;
+    if (choice === "LOCAL" && !confirm("Keep your local version and overwrite the latest cloud fields on the next sync? This cannot be automatically merged.")) return;
+    setResolvingId(operation.operation_id); setError(""); setNotice("");
+    try {
+      const remote = await supabase.from(kind).select(fields).eq("id",operation.entity_id).eq("company_id",company.companyId).maybeSingle();
+      if (remote.error) throw remote.error;
+      if (!remote.data) throw new Error("Cloud record not found. Local data remains preserved.");
+      const cloud = remote.data as Party;
+      const db = await getLocalDatabase();
+      if (choice === "CLOUD") {
+        await writeCache(db,{...cloud,_kind:kind},Number(cloud.version));
+        await db.execute("UPDATE sync_outbox SET status='ACKNOWLEDGED',payload_json='{}',acknowledged_at=CURRENT_TIMESTAMP,last_error='Resolved by choosing cloud version' WHERE operation_id=? AND status='REJECTED'",[operation.operation_id]);
+        setNotice("Cloud version selected. The rejected local operation was safely acknowledged.");
+      } else {
+        await writeCache(db,{...local,version:Number(cloud.version),_serverVersion:Number(cloud.version)},Number(cloud.version));
+        await db.execute("UPDATE sync_outbox SET base_version=?,status='PENDING',attempts=0,last_error='' WHERE operation_id=? AND status='REJECTED'",[Number(cloud.version),operation.operation_id]);
+        setNotice("Local version queued against the latest cloud version. Sync will attempt the approved overwrite.");
+        void syncPending();
+      }
+      await loadLocal();
+    } catch (cause) { setError(cause instanceof Error?cause.message:"Could not resolve this sync conflict."); }
+    finally { setResolvingId(null); }
+  }
   const refreshFromCloud = useCallback(async () => {
     if (!company?.companyId || !supabase || !navigator.onLine) return;
     const sessionResult = await supabase.auth.getSession();
@@ -391,6 +424,13 @@ export default function PartyManager({ kind }: Props) {
         <div><span>Pending sync</span><strong>{pendingCount}</strong></div>
         <div><span>Connection</span><strong>{online ? "Connected" : "Offline mode"}</strong></div>
       </div>
+      {rejectedOps.length>0&&<section className="panel party-conflict-panel">
+        <div className="party-conflict-heading"><div><strong>Sync review required ({rejectedOps.length})</strong><span>These records were rejected by the cloud. Nothing has been deleted.</span></div><span className="party-sync-tag">Action needed</span></div>
+        {rejectedOps.map(op=>{let local:Party|null=null;try{local=JSON.parse(op.payload_json) as Party;}catch{}return <div className="party-conflict-row" key={op.operation_id}>
+          <div className="party-conflict-copy"><strong>{local?.name??"Unreadable local record"}</strong><span>{op.last_error||"Cloud rejected this change."} · Attempts: {op.attempts??0}</span><small>Local phone: {local?.phone||"—"} · Local opening balance: {money.format(Number(local?.opening_balance_paise??0)/100)}</small></div>
+          <div className="party-conflict-actions"><button className="secondary-button" disabled={!online||resolvingId!==null} onClick={()=>void resolveRejected(op,"CLOUD")}>{resolvingId===op.operation_id?"Resolving…":"Use cloud version"}</button><button className="primary-button" disabled={!online||resolvingId!==null||!local} onClick={()=>void resolveRejected(op,"LOCAL")}>Keep local version</button></div>
+        </div>;})}
+      </section>}
       <section className="panel party-table-panel">
         {loading ? <div className="party-empty"><RefreshCw className="spin" size={20} />Loading {title.toLowerCase()}…</div> : filtered.length === 0 ? (
           <div className="party-empty"><div className="empty-icon"><Users size={22} /></div><strong>{query ? "No matching records" : `No ${title.toLowerCase()} added yet`}</strong><span>{query ? "Try another search." : "Create your first record. It will be saved locally and queued for automatic cloud sync."}</span>{!query && <button className="secondary-button" onClick={openNew}><Plus size={15} /> Add {singular}</button>}</div>
