@@ -187,8 +187,19 @@ export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER
       <button className="secondary-button" onClick={()=>{setError("");void (tab==="PARTY"?loadPartyLedger():load());}}><RefreshCw size={14}/> Refresh</button>
       <button className="secondary-button" onClick={exportCsv} disabled={runningRows.length===0}><Download size={14}/> Export CSV</button>
     </section>
-    {tab==="TRIAL"?<section className="panel ledger-report">
-      <div className="ledger-report-title"><div><h3>Trial Balance</h3><p>Period: {from} to {to}</p></div><span>{trial.length} accounts</span></div>
+    {tab==="PL"?<section className="panel ledger-report">
+      <div className="ledger-report-title"><div><h3>Profit & Loss Statement</h3><p>Period: {from} to {to}</p></div><span>Income and expenses</span></div>
+      <div className="ledger-statement-section"><h4>Income</h4>{plIncome.map(x=><div className="ledger-statement-row" key={x.account.id}><span>{x.account.code} · {x.account.name}</span><strong>{fmt(x.balance)}</strong></div>)}<div className="ledger-statement-total"><span>Total Income</span><strong>{fmt(totalIncome)}</strong></div></div>
+      <div className="ledger-statement-section"><h4>Expenses</h4>{plExpenses.map(x=><div className="ledger-statement-row" key={x.account.id}><span>{x.account.code} · {x.account.name}</span><strong>{fmt(x.balance)}</strong></div>)}<div className="ledger-statement-total"><span>Total Expenses</span><strong>{fmt(totalExpenses)}</strong></div></div>
+      <div className={netProfit>=0?"ledger-balanced":"ledger-unbalanced"}>{netProfit>=0?"Net Profit: ":"Net Loss: "}{fmt(Math.abs(netProfit))}</div>
+    </section>:tab==="BALANCE"?<section className="panel ledger-report">
+      <div className="ledger-report-title"><div><h3>Balance Sheet</h3><p>As at {to}</p></div><span>Financial year starts {fiscalStart}</span></div>
+      <div className="ledger-statement-section"><h4>Assets</h4>{balanceAssets.map(x=><div className="ledger-statement-row" key={x.account.id}><span>{x.account.code} · {x.account.name}</span><strong>{fmt(x.balance)}</strong></div>)}<div className="ledger-statement-total"><span>Total Assets</span><strong>{fmt(totalAssets)}</strong></div></div>
+      <div className="ledger-statement-section"><h4>Liabilities</h4>{balanceLiabilities.map(x=><div className="ledger-statement-row" key={x.account.id}><span>{x.account.code} · {x.account.name}</span><strong>{fmt(x.balance)}</strong></div>)}<div className="ledger-statement-total"><span>Total Liabilities</span><strong>{fmt(totalLiabilities)}</strong></div></div>
+      <div className="ledger-statement-section"><h4>Equity</h4>{balanceEquity.map(x=><div className="ledger-statement-row" key={x.account.id}><span>{x.account.code} · {x.account.name}</span><strong>{fmt(x.balance)}</strong></div>)}<div className="ledger-statement-row"><span>Current financial year profit / loss</span><strong>{fmt(currentFyProfit)}</strong></div><div className="ledger-statement-total"><span>Total Equity</span><strong>{fmt(totalEquity)}</strong></div></div>
+      <div className={Math.abs(balanceDifference)<1?"ledger-balanced":"ledger-unbalanced"}>{Math.abs(balanceDifference)<1?"Assets equal liabilities and equity":"Balance difference: "+fmt(Math.abs(balanceDifference))}</div>
+    </section>:tab==="TRIAL"?<section className="panel ledger-report">
+      <div className="ledger-report-title"><div><h3>Trial Balance</h3><p>As at: {to}</p></div><span>{trial.length} accounts</span></div>
       <div className="party-table-scroll"><table className="party-table"><thead><tr><th>Code</th><th>Account</th><th>Type</th><th>Debit</th><th>Credit</th></tr></thead><tbody>{trial.map(r=><tr key={r.account.id}><td>{r.account.code}</td><td><strong>{r.account.name}</strong></td><td>{r.account.account_type}</td><td className="party-money">{r.debit?fmt(r.debit):"—"}</td><td className="party-money">{r.credit?fmt(r.credit):"—"}</td></tr>)}</tbody><tfoot><tr><th colSpan={3}>Total</th><th>{fmt(trialDebit)}</th><th>{fmt(trialCredit)}</th></tr></tfoot></table></div>
       <div className={Math.abs(trialDebit-trialCredit)<1?"ledger-balanced":"ledger-unbalanced"}>{Math.abs(trialDebit-trialCredit)<1?"Debits and credits are balanced":"Difference: "+fmt(Math.abs(trialDebit-trialCredit))}</div>
     </section>:<section className="panel ledger-report">
