@@ -561,3 +561,21 @@ h1 { font: 800 27px system-ui, sans-serif; letter-spacing: -.04em; margin: 0; co
 .year-close-warning { padding:12px; border:1px solid #f0dfb7; border-radius:8px; background:#fffaf0; color:#806329; font-size:11px; line-height:1.6; }
 .party-feedback.party-success { display:flex; align-items:center; gap:8px; color:#256b42; background:#eff8f1; border:1px solid #d4ead9; padding:11px 13px; border-radius:8px; }
 @media(max-width:620px){.year-close-preview{grid-template-columns:1fr;}}
+
+.backup-card { display:grid; gap:16px; margin-top:14px; padding:20px; }
+.backup-card-heading { display:flex; align-items:center; gap:12px; }
+.backup-card-heading h3 { margin:0; color:#294536; font-size:15px; }
+.backup-card-heading p { margin:5px 0 0; color:#87948b; font-size:11px; line-height:1.5; }
+.backup-icon { width:40px; height:40px; flex:0 0 40px; display:grid; place-items:center; border-radius:11px; color:#278354; background:#eaf5ee; }
+.backup-security-note { display:flex; align-items:center; gap:9px; padding:11px 12px; border:1px solid #dceee2; border-radius:8px; color:#39714f; background:#f5fbf6; font-size:11px; }
+.backup-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.backup-form-grid label,.backup-password-field,.backup-file-picker { display:grid; gap:7px; color:#66776c; font-size:11px; }
+.backup-form-grid input,.backup-password-field input,.backup-file-picker input { width:100%; min-width:0; border:1px solid #dfe8e1; border-radius:8px; padding:11px 12px; color:#2c4535; background:#fff; font:inherit; }
+.backup-file-picker input { padding:9px; }
+.backup-selected-file { color:#38704e; font-size:11px; overflow-wrap:anywhere; }
+.backup-warning { display:flex; gap:11px; margin-top:14px; padding:14px; border:1px solid #f0dfb7; border-radius:9px; background:#fffaf0; color:#806329; }
+.backup-warning>svg { flex:0 0 auto; margin-top:1px; }
+.backup-warning strong { font-size:12px; }
+.backup-warning p { margin:5px 0 0; font-size:11px; line-height:1.6; }
+.backup-business-name { overflow-wrap:anywhere; }
+@media(max-width:620px){.backup-form-grid{grid-template-columns:1fr;}.backup-card{padding:15px;}}
