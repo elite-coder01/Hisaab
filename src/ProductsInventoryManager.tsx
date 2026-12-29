@@ -409,7 +409,7 @@ export default function ProductsInventoryManager(_props: Props) {
       }
       await loadLocal();
       setProductOpen(false);
-      setNotice(navigator.onLine ? "Product saved locally. Automatic cloud sync started." : "Product saved offline and queued for automatic sync.");
+      setNotice(supabase && navigator.onLine ? "Product saved locally. Automatic cloud sync started." : "Product saved on this device. Cloud sync will start after a cloud workspace is connected.");
       if (navigator.onLine) void syncPending();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save product.");
@@ -447,7 +447,7 @@ export default function ProductsInventoryManager(_props: Props) {
       await enqueue(db,company.companyId,"stock_movement",movement.id,movement,0);
       await loadLocal();
       setStockOpen(false);
-      setNotice(navigator.onLine ? "Stock adjustment saved and queued for cloud validation." : "Stock adjustment saved offline. Cloud will validate it on reconnection.");
+      setNotice(supabase && navigator.onLine ? "Stock adjustment saved and queued for cloud validation." : "Stock adjustment saved locally. Cloud validation will happen after a cloud workspace is connected.");
       if (navigator.onLine) void syncPending();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save stock adjustment."); }
     finally { setSaving(false); }
