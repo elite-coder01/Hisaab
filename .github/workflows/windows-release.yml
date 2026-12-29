@@ -40,7 +40,7 @@ jobs:
         working-directory: src-tauri
         run: |
           $ErrorActionPreference = "Stop"
-          $tauri = Resolve-Path "..\\node_modules\\.bin\\tauri.cmd"
+          $tauri = Resolve-Path "..\node_modules\.bin\tauri.cmd"
           & $tauri icon "icons/hisaab-source.svg" --output "icons"
           if ($LASTEXITCODE -ne 0) { throw "Tauri icon generation failed." }
           $required = @("icons/icon.ico", "icons/icon.png", "icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png")
