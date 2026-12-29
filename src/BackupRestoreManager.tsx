@@ -264,7 +264,7 @@ export default function BackupRestoreManager() {
       for (const row of snapshot.localDocumentDrafts) {
         if (textField(row, "company_id") !== company.companyId) throw new Error("Backup contains a local document draft outside the selected business.");
         const docType = textField(row, "doc_type");
-        if (docType !== "SALE" && docType !== "PURCHASE") throw new Error("Backup contains an unsupported local document type.");
+        if (!["SALE","PURCHASE","PAYMENT","EXPENSE"].includes(docType)) throw new Error("Backup contains an unsupported local document type.");
         const draftId = textField(row, "id");
         const payloadJson = textField(row, "payload_json");
         const payload: unknown = JSON.parse(payloadJson);
