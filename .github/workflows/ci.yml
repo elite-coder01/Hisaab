@@ -29,7 +29,5 @@ jobs:
         with:
           node-version: "22.13.1"
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: "1.94.0"
       - run: npm install --no-audit --no-fund
       - run: npm run tauri -- build
