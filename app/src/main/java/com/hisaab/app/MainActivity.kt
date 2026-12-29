@@ -12,6 +12,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -224,7 +226,7 @@ class MainActivity:ComponentActivity(){
  LaunchedEffect(selected,type){if(selected!=null){rate=if(type=="PURCHASE")BigMoney(selected.purchasePricePaise) else BigMoney(selected.salePricePaise)}}
  val total=runCatching{if(type=="SALE"||type=="PURCHASE")parseMoneyPaise(rate).let{(parseQuantityMilli(qty)*it/1000)} else parseMoneyPaise(amount)}.getOrDefault(0L)
  AlertDialog(onDismissRequest=close,title={Text(when(type){"SALE"->"New sale";"PURCHASE"->"New purchase";"EXPENSE"->"Add expense";"PAYMENT_IN"->"Receive payment";else->"Make payment"})},text={
-  Column(verticalArrangement=Arrangement.spacedBy(9.dp),modifier=Modifier.heightIn(max=470.dp).widthIn(min=270.dp)){
+  Column(verticalArrangement=Arrangement.spacedBy(9.dp),modifier=Modifier.heightIn(max=470.dp).widthIn(min=270.dp).verticalScroll(rememberScrollState())){
    if(type in listOf("SALE","PURCHASE","PAYMENT_IN","PAYMENT_OUT"))ChoiceField("Party",parties.map{it.id to it.name},partyId,{partyId=it})
    if(type in listOf("SALE","PURCHASE")){
     ChoiceField("Product",products.map{it.id to it.name},productId,{productId=it})
@@ -249,7 +251,7 @@ class MainActivity:ComponentActivity(){
 
 @Composable private fun PartyDialog(close:()->Unit,save:(String,String,String,String,Long,String)->Unit){
  var name by remember{mutableStateOf("")};var phone by remember{mutableStateOf("")};var address by remember{mutableStateOf("")};var gst by remember{mutableStateOf("")};var opening by remember{mutableStateOf("0")};var type by remember{mutableStateOf("RECEIVABLE")};var validationError by remember{mutableStateOf("")}
- AlertDialog(onDismissRequest=close,title={Text("Add party")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.heightIn(max=450.dp)){InputField("Name *",name,{name=it});InputField("Phone",phone,{phone=it},KeyboardType.Phone);InputField("Address",address,{address=it});InputField("GSTIN",gst,{gst=it});InputField("Opening balance (₹)",opening,{opening=it},KeyboardType.Decimal);ChoiceField("Opening balance type",listOf(1L to "Receivable",2L to "Payable"),if(type=="RECEIVABLE")1 else 2,{type=if(it==1L)"RECEIVABLE" else "PAYABLE"});if(validationError.isNotBlank())Text(validationError,color=Color.Red,fontSize=12.sp)}},confirmButton={TextButton(onClick={try{if(name.isBlank())error("Name is required") else save(name,phone,address,gst,parseMoneyPaise(opening),type)}catch(e:Exception){validationError=e.message?:"Invalid value"}}){Text("Save",color=Green)}},dismissButton={TextButton(onClick=close){Text("Cancel")}})
+ AlertDialog(onDismissRequest=close,title={Text("Add party")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.heightIn(max=450.dp).verticalScroll(rememberScrollState())){InputField("Name *",name,{name=it});InputField("Phone",phone,{phone=it},KeyboardType.Phone);InputField("Address",address,{address=it});InputField("GSTIN",gst,{gst=it});InputField("Opening balance (₹)",opening,{opening=it},KeyboardType.Decimal);ChoiceField("Opening balance type",listOf(1L to "Receivable",2L to "Payable"),if(type=="RECEIVABLE")1 else 2,{type=if(it==1L)"RECEIVABLE" else "PAYABLE"});if(validationError.isNotBlank())Text(validationError,color=Color.Red,fontSize=12.sp)}},confirmButton={TextButton(onClick={try{if(name.isBlank())error("Name is required") else save(name,phone,address,gst,parseMoneyPaise(opening),type)}catch(e:Exception){validationError=e.message?:"Invalid value"}}){Text("Save",color=Green)}},dismissButton={TextButton(onClick=close){Text("Cancel")}})
 }
 
 @Composable private fun ProductDialog(close:()->Unit,save:(String,String,String,Long,Long,Long,Long)->Unit){
