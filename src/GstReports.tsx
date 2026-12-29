@@ -32,7 +32,7 @@ export default function GstReports(){
         for(let offset=0;;offset+=1000){
           const q=table==="sales"
             ?await db.from("sales").select("id,invoice_number,invoice_date,tax_mode,supply_type,place_of_supply_state_code").eq("company_id",companyId).eq("status","POSTED").eq("tax_mode","GST").gte("invoice_date",from).lte("invoice_date",to).order("invoice_date").range(offset,offset+999)
-            :await supabase!.from("purchases").select("id,bill_number,bill_date,tax_mode,supply_type,place_of_supply_state_code").eq("company_id",company.companyId).eq("status","POSTED").eq("tax_mode","GST").gte("bill_date",from).lte("bill_date",to).order("bill_date").range(offset,offset+999);
+            :await db.from("purchases").select("id,bill_number,bill_date,tax_mode,supply_type,place_of_supply_state_code").eq("company_id",companyId).eq("status","POSTED").eq("tax_mode","GST").gte("bill_date",from).lte("bill_date",to).order("bill_date").range(offset,offset+999);
           if(q.error)throw q.error;
           result.push(...(q.data??[]));
           if((q.data??[]).length<1000)break;
