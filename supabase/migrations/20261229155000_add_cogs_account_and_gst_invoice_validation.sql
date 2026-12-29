@@ -7,13 +7,10 @@ DO $$
 DECLARE v_definition text;
 BEGIN
   SELECT pg_get_functiondef('public.post_sale_invoice(uuid,uuid)'::regprocedure) INTO v_definition;
-  v_definition := replace(v_definition, "code='5000'", "code='5200'");
+  v_definition := replace(v_definition, 'code=''5000''', 'code=''5200''');
   EXECUTE v_definition;
 
   SELECT pg_get_functiondef('public.save_sale_draft(uuid,uuid,uuid,date,date,text,text,text,text,text,bigint,text,jsonb)'::regprocedure) INTO v_definition;
-  v_definition := replace(v_definition,
-    'IF p_tax_mode NOT IN (''GST'',''NON_GST'') OR p_supply_type NOT IN (''INTRA'',''INTER'') THEN',
-    'IF p_tax_mode NOT IN (''GST'',''NON_GST'') OR p_supply_type NOT IN (''INTRA'',''INTER'') THEN');
   v_definition := replace(v_definition,
     '  IF p_payment_mode NOT IN (''CASH'',''CREDIT'',''PARTIAL'')',
     '  IF p_tax_mode=''GST'' AND NOT EXISTS (SELECT 1 FROM public.company_settings cs WHERE cs.company_id=p_company_id AND btrim(cs.gstin)<>'''') THEN RAISE EXCEPTION ''Configure the business GSTIN before creating a GST invoice''; END IF;'||E'\n'||
