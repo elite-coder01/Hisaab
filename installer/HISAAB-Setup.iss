@@ -20,6 +20,7 @@ OutputBaseFilename=HISAAB-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\src-tauri\icons\icon.ico
 CloseApplications=no
 
 [Code]
