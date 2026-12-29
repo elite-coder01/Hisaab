@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Banknote, CalendarDays, CheckCircle2, Cloud, CloudOff, FilePlus2, Filter, Pencil, Plus, ReceiptText, RefreshCw, Save, Search, Send, Wallet } from "lucide-react";
+import { CheckCircle2, Cloud, CloudOff, Filter, Pencil, ReceiptText, RefreshCw, Save, Search, Wallet } from "lucide-react";
 import { useActiveCompany } from "./AuthGate";
 import { supabase } from "./lib/supabase";
 
