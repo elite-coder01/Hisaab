@@ -6,6 +6,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -235,8 +238,8 @@ class MainActivity:ComponentActivity(){
   }
  },confirmButton={TextButton(onClick={
   try{
-   val p=paid.let{parseMoneyPaise(it)}
    val a=total
+   val p=if(type=="PAYMENT_IN"||type=="PAYMENT_OUT") a else parseMoneyPaise(paid)
    val q=if(type in listOf("SALE","PURCHASE"))parseQuantityMilli(qty) else 0L
    val r=if(type in listOf("SALE","PURCHASE"))parseMoneyPaise(rate) else 0L
    if(type in listOf("SALE","PURCHASE")&&productId==null)error("Select a product") else if(type in listOf("SALE","PURCHASE")&&q<=0)error("Enter quantity") else if(p>a)error("Paid amount cannot exceed total") else save(type,partyId,productId,q,r,a,p,note)
@@ -251,7 +254,7 @@ class MainActivity:ComponentActivity(){
 
 @Composable private fun ProductDialog(close:()->Unit,save:(String,String,String,Long,Long,Long,Long)->Unit){
  var name by remember{mutableStateOf("")};var sku by remember{mutableStateOf("")};var unit by remember{mutableStateOf("PCS")};var sale by remember{mutableStateOf("0")};var purchase by remember{mutableStateOf("0")};var stock by remember{mutableStateOf("0")};var low by remember{mutableStateOf("0")};var error by remember{mutableStateOf("")}
- AlertDialog(onDismissRequest=close,title={Text("Add product")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.heightIn(max=450.dp)){InputField("Product name *",name,{name=it});InputField("SKU / code",sku,{sku=it});ChoiceField("Unit",listOf(1L to "PCS",2L to "KG",3L to "LTR",4L to "BOX",5L to "MTR"),unit,{unit=it});InputField("Sale price (₹)",sale,{sale=it},KeyboardType.Decimal);InputField("Purchase price (₹)",purchase,{purchase=it},KeyboardType.Decimal);InputField("Opening stock",stock,{stock=it},KeyboardType.Decimal);InputField("Low stock alert",low,{low=it},KeyboardType.Decimal);if(error.isNotBlank())Text(error,color=Color.Red,fontSize=12.sp)}},confirmButton={TextButton(onClick={try{if(name.isBlank())error("Product name is required") else save(name,sku,unit,parseMoneyPaise(sale),parseMoneyPaise(purchase),parseQuantityMilli(stock),parseQuantityMilli(low))}catch(e:Exception){error=e.message?:"Invalid value"}}){Text("Save",color=Green)}},dismissButton={TextButton(onClick=close){Text("Cancel")}})
+ AlertDialog(onDismissRequest=close,title={Text("Add product")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.heightIn(max=450.dp)){InputField("Product name *",name,{name=it});InputField("SKU / code",sku,{sku=it});ChoiceField("Unit",listOf(1L to "PCS",2L to "KG",3L to "LTR",4L to "BOX",5L to "MTR"),listOf("PCS","KG","LTR","BOX","MTR").indexOf(unit).toLong()+1L,{unit=mapOf(1L to "PCS",2L to "KG",3L to "LTR",4L to "BOX",5L to "MTR")[it]?: "PCS"});InputField("Sale price (₹)",sale,{sale=it},KeyboardType.Decimal);InputField("Purchase price (₹)",purchase,{purchase=it},KeyboardType.Decimal);InputField("Opening stock",stock,{stock=it},KeyboardType.Decimal);InputField("Low stock alert",low,{low=it},KeyboardType.Decimal);if(error.isNotBlank())Text(error,color=Color.Red,fontSize=12.sp)}},confirmButton={TextButton(onClick={try{if(name.isBlank())error("Product name is required") else save(name,sku,unit,parseMoneyPaise(sale),parseMoneyPaise(purchase),parseQuantityMilli(stock),parseQuantityMilli(low))}catch(e:Exception){error=e.message?:"Invalid value"}}){Text("Save",color=Green)}},dismissButton={TextButton(onClick=close){Text("Cancel")}})
 }
 
 @Composable private fun ChoiceField(label:String,options:List<Pair<Long,String>>,selected:Long?,onSelect:(Long)->Unit){
