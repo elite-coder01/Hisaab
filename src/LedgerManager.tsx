@@ -96,23 +96,25 @@ export default function LedgerManager(){
     const customer=partyType==="CUSTOMER";
     const [docs,pays]=await Promise.all([
       customer
-        ?supabase.from("sales").select("id,invoice_number,invoice_date,total_paise,status").eq("company_id",company.companyId).eq("customer_id",partyId).eq("status","POSTED").gte("invoice_date",from).lte("invoice_date",to)
-        :supabase.from("purchases").select("id,bill_number,bill_date,total_paise,status").eq("company_id",company.companyId).eq("supplier_id",partyId).eq("status","POSTED").gte("bill_date",from).lte("bill_date",to),
-      supabase.from("payments").select("id,document_number,transaction_type,transaction_date,amount_paise,status").eq("company_id",company.companyId).eq(customer?"customer_id":"supplier_id",partyId).eq("status","POSTED").gte("transaction_date",from).lte("transaction_date",to)
+        ?supabase.from("sales").select("id,invoice_number,invoice_date,total_paise,status").eq("company_id",company.companyId).eq("customer_id",partyId).eq("status","POSTED").lte("invoice_date",to)
+        :supabase.from("purchases").select("id,bill_number,bill_date,total_paise,status").eq("company_id",company.companyId).eq("supplier_id",partyId).eq("status","POSTED").lte("bill_date",to),
+      supabase.from("payments").select("id,document_number,transaction_type,transaction_date,amount_paise,status").eq("company_id",company.companyId).eq(customer?"customer_id":"supplier_id",partyId).eq("status","POSTED").lte("transaction_date",to)
     ]);
     if(docs.error)throw docs.error;if(pays.error)throw pays.error;
-    const party=parties.find(x=>x.id===partyId);setPartyOpening(Number(party?.opening_balance_paise??0));
+    const party=parties.find(x=>x.id===partyId);
     const docRows:PartyDoc[]=(docs.data??[]).map((d:any)=>({id:d.id,number:customer?d.invoice_number:d.bill_number,date:customer?d.invoice_date:d.bill_date,amount:Number(d.total_paise),kind:customer?"SALE":"PURCHASE"}));
     const payRows:PartyDoc[]=(pays.data??[]).map((p:any)=>({id:p.id,number:p.document_number,date:p.transaction_date,amount:Number(p.amount_paise),kind:p.transaction_type}));
     const combined=[...docRows,...payRows].sort((a,b)=>a.date.localeCompare(b.date)||a.number.localeCompare(b.number));
-    let balance=Number(party?.opening_balance_paise??0);
-    const rows:LedgerRow[]=[{id:"opening",date:from,voucher:"OPENING",description:"Opening balance",debit:customer?balance:0,credit:customer?0:balance,source:"OPENING"}];
-    for(const d of combined){
-      const debit=customer?d.kind==="SALE":d.kind==="PAYMENT";
+    const isDebit=(d:PartyDoc)=>customer?d.kind==="SALE":d.kind==="PAYMENT";
+    let opening=Number(party?.opening_balance_paise??0);
+    for(const d of combined.filter(x=>x.date<from))opening+=isDebit(d)?d.amount:-d.amount;
+    setPartyOpening(opening);
+    const rows:LedgerRow[]=[{id:"opening",date:from,voucher:"OPENING",description:"Opening balance",debit:opening>0?opening:0,credit:opening<0?Math.abs(opening):0,source:"OPENING"}];
+    for(const d of combined.filter(x=>x.date>=from)){
+      const debit=isDebit(d);
       rows.push({id:d.id,date:d.date,voucher:d.number,description:d.kind==="SALE"?"Sales invoice":d.kind==="PURCHASE"?"Purchase bill":d.kind==="RECEIPT"?"Customer receipt":"Supplier payment",debit:debit?d.amount:0,credit:debit?0:d.amount,source:d.kind});
     }
-    for(const row of rows)balance+=row.debit-row.credit;
-    setPartyRows(rows.map(r=>({...r,source:r.source+"|BALANCE:"+balance})));
+    setPartyRows(rows);
   },[company?.companyId,partyId,partyType,from,to,parties]);
 
   useEffect(()=>{if(tab==="PARTY")loadParties().catch(e=>setError(e.message||"Could not load parties."));},[tab,loadParties]);
