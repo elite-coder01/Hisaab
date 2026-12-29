@@ -82,6 +82,25 @@ export default function PurchaseManager(_props:Props){
     }
     const session=await supabase.auth.getSession();
     if(!session.data.session)return;
+    for(const draft of drafts) {
+      try {
+        const data=JSON.parse(draft.payload_json) as {supplierId:string;billDate:string;dueDate:string;supplierInvoiceNumber:string;taxMode:string;supplyType:string;stateCode:string;paymentMode:string;paymentMethod:string;paidAmount:string;notes:string;lines:Line[]};
+        const draftTotal=totals(data.lines,data.taxMode);
+        const paid=data.paymentMode==="CASH"?draftTotal.total:data.paymentMode==="CREDIT"?0:Math.round((Number(data.paidAmount)||0)*100);
+        const result=await supabase.rpc("save_purchase_draft",{
+          p_company_id:company.companyId,p_purchase_id:draft.id,p_supplier_id:data.supplierId,
+          p_bill_date:data.billDate,p_due_date:data.dueDate||null,p_supplier_invoice_number:data.supplierInvoiceNumber,
+          p_tax_mode:data.taxMode,p_supply_type:data.supplyType,p_place_of_supply_state_code:data.stateCode,
+          p_payment_mode:data.paymentMode,p_payment_method:data.paymentMethod,p_paid_paise:paid,p_notes:data.notes,
+          p_lines:data.lines.map(line=>({product_id:line.product_id||null,description:line.description.trim(),quantity:Number(line.quantity),
+            unit_cost_paise:Math.round(Number(line.unit_cost)*100),discount_paise:Math.round(Number(line.discount)*100),
+            tax_rate_bps:data.taxMode==="GST"?Number(line.tax_rate):0,hsn_code:line.hsn_code})),
+        });
+        if(!result.error)await deleteLocalDocumentDraft(company.companyId,"PURCHASE",draft.id);
+      } catch { /* Keep malformed or temporarily unsyncable drafts for user review. */ }
+    }
+    const remainingDrafts=await listLocalDocumentDrafts(company.companyId,"PURCHASE");
+    setLocalDrafts(remainingDrafts);
     const [s,p,b]=await Promise.all([
       supabase.from("suppliers").select("id,name,phone,address").eq("company_id",company.companyId).is("deleted_at",null).order("name"),
       supabase.from("products").select("id,name,sku,unit_name,purchase_price_paise,track_inventory").eq("company_id",company.companyId).is("deleted_at",null).order("name"),
@@ -94,7 +113,7 @@ export default function PurchaseManager(_props:Props){
   },[company?.companyId]);
 
   useEffect(()=>{let alive=true;setLoading(true);load().catch(e=>alive&&setError(e.message||"Could not load purchases.")).finally(()=>alive&&setLoading(false));return()=>{alive=false;};},[load]);
-  useEffect(()=>{const on=()=>setOnline(true),off=()=>setOnline(false);window.addEventListener("online",on);window.addEventListener("offline",off);return()=>{window.removeEventListener("online",on);window.removeEventListener("offline",off);};},[]);
+  useEffect(()=>{const on=()=>{setOnline(true);void load();},off=()=>setOnline(false);window.addEventListener("online",on);window.addEventListener("offline",off);return()=>{window.removeEventListener("online",on);window.removeEventListener("offline",off);};},[load]);
 
   function resetEditor(){
     setSelected(null);setLocalDraftId(null);setItems([]);setSupplierId("");setBillDate(today());setDueDate("");setSupplierInvoiceNumber("");
