@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   Activity, ArrowDownLeft, ArrowUpRight, Banknote, Bell, Boxes,
   ChevronDown, CircleHelp, Cloud, CreditCard, FileBarChart,
-  FileText, LayoutDashboard, Menu, Package, Plus, Search,
+  FileText, FileSpreadsheet, LayoutDashboard, Menu, Package, Plus, Search,
   Settings, ShieldCheck, Users, Wallet,
 } from "lucide-react";
 import { cloudConfigured } from "./lib/supabase";
@@ -15,6 +15,7 @@ import PurchaseManager from "./PurchaseManager";
 import PaymentManager from "./PaymentManager";
 import ExpenseManager from "./ExpenseManager";
 import LedgerManager from "./LedgerManager";
+import GstReports from "./GstReports";
 
 type NavItem = { label: string; icon: typeof LayoutDashboard };
 
@@ -30,6 +31,7 @@ const mainNav: NavItem[] = [
 ];
 const reportNav: NavItem[] = [
   { label: "Reports", icon: FileBarChart },
+  { label: "GST Reports", icon: FileSpreadsheet },
   { label: "Ledger", icon: FileText },
   { label: "Bank & Cash", icon: Banknote },
 ];
@@ -108,7 +110,7 @@ function App() {
         </header>
 
         <div className="page-content">
-          {active === "Customers" || active === "Suppliers" ? <PartyManager kind={active === "Customers" ? "customers" : "suppliers"} /> : active === "Inventory" ? <ProductsInventoryManager /> : active === "Sales" ? <SalesManager /> : active === "Purchase" ? <PurchaseManager /> : active === "Payments" ? <PaymentManager /> : active === "Expenses" ? <ExpenseManager /> : active === "Reports" ? <LedgerManager initialTab="PL" /> : active === "Ledger" ? <LedgerManager /> : active === "Bank & Cash" ? <LedgerManager initialTab="CASH" /> : <>
+          {active === "Customers" || active === "Suppliers" ? <PartyManager kind={active === "Customers" ? "customers" : "suppliers"} /> : active === "Inventory" ? <ProductsInventoryManager /> : active === "Sales" ? <SalesManager /> : active === "Purchase" ? <PurchaseManager /> : active === "Payments" ? <PaymentManager /> : active === "Expenses" ? <ExpenseManager /> : active === "GST Reports" ? <GstReports /> : active === "Reports" ? <LedgerManager initialTab="PL" /> : active === "Ledger" ? <LedgerManager /> : active === "Bank & Cash" ? <LedgerManager initialTab="CASH" /> : <>
           <section className="welcome-row">
             <div>
               <div className="eyebrow">BUSINESS OVERVIEW</div>
