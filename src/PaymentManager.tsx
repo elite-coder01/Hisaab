@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Banknote, Cloud, CloudOff, RefreshCw, Send, Wallet } from "lucide-react";
 import { useActiveCompany } from "./AuthGate";
 import { supabase } from "./lib/supabase";
-import { listLocalDocumentDrafts, saveLocalDocumentDraft, type LocalDocumentDraft } from "./lib/localDrafts";
+import { deleteLocalDocumentDraft, listLocalDocumentDrafts, saveLocalDocumentDraft, type LocalDocumentDraft } from "./lib/localDrafts";
 
 type Party={id:string;name:string;phone:string};
 type Invoice={id:string;number:string;party_id:string;date:string;total:number;allocated:number;kind:"RECEIPT"|"PAYMENT"};
@@ -19,6 +19,7 @@ export default function PaymentManager(){
   const [invoices,setInvoices]=useState<Invoice[]>([]);
   const [payments,setPayments]=useState<Payment[]>([]);
   const [localDrafts,setLocalDrafts]=useState<LocalDocumentDraft[]>([]);
+  const [activeLocalDraftId,setActiveLocalDraftId]=useState<string|null>(null);
   const [partyId,setPartyId]=useState("");
   const [invoiceId,setInvoiceId]=useState("");
   const [amount,setAmount]=useState("");
@@ -81,7 +82,7 @@ export default function PaymentManager(){
   }
   function useDeviceDraft(draft:LocalDocumentDraft){
     const p=JSON.parse(draft.payload_json) as {type:"RECEIPT"|"PAYMENT";partyId:string;invoiceId:string;amountPaise:number;method:string;date:string;reference:string;notes:string};
-    setType(p.type);setPartyId(p.partyId);setInvoiceId(p.invoiceId);setAmount((p.amountPaise/100).toFixed(2));setMethod(p.method);setDate(p.date);setReference(p.reference);setNotes(p.notes);setNotice("Local draft loaded. Review the invoice balance before posting.");setError("");
+    setType(p.type);setPartyId(p.partyId);setInvoiceId(p.invoiceId);setAmount((p.amountPaise/100).toFixed(2));setMethod(p.method);setDate(p.date);setReference(p.reference);setNotes(p.notes);setActiveLocalDraftId(draft.id);setNotice("Local draft loaded. Review the invoice balance before posting.");setError("");
   }
   function changeType(v:"RECEIPT"|"PAYMENT"){setType(v);setPartyId("");setInvoiceId("");setAmount("");setError("");setNotice("");}
   function changeParty(v:string){setPartyId(v);setInvoiceId("");setAmount("");}
@@ -101,6 +102,10 @@ export default function PaymentManager(){
       });
       if(r.error)throw r.error;
       setNotice((type==="RECEIPT"?"Receipt ":"Payment ")+r.data.document_number+" posted successfully.");
+      if(activeLocalDraftId&&company?.companyId){
+        await deleteLocalDocumentDraft(company.companyId,"PAYMENT",activeLocalDraftId);
+        setActiveLocalDraftId(null);
+      }
       setPartyId("");setInvoiceId("");setAmount("");setReference("");setNotes("");setDate(today());await load();
     }catch(e:any){setError(e.message||"Payment could not be posted.");}
     finally{setSaving(false);}
