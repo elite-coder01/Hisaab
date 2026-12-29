@@ -26,11 +26,19 @@ export default function GstReports(){
     if(!company?.companyId||!supabase)return;
     setLoading(true);setError("");
     try{
-      const [s,p]=await Promise.all([
-        supabase.from("sales").select("id,invoice_number,invoice_date,tax_mode,supply_type,place_of_supply_state_code").eq("company_id",company.companyId).eq("status","POSTED").eq("tax_mode","GST").gte("invoice_date",from).lte("invoice_date",to).order("invoice_date"),
-        supabase.from("purchases").select("id,bill_number,bill_date,tax_mode,supply_type,place_of_supply_state_code").eq("company_id",company.companyId).eq("status","POSTED").eq("tax_mode","GST").gte("bill_date",from).lte("bill_date",to).order("bill_date")
-      ]);
-      if(s.error)throw s.error;if(p.error)throw p.error;
+      async function fetchHeaders(table:"sales"|"purchases"){
+        const result:any[]=[];
+        for(let offset=0;;offset+=1000){
+          const q=table==="sales"
+            ?await supabase!.from("sales").select("id,invoice_number,invoice_date,tax_mode,supply_type,place_of_supply_state_code").eq("company_id",company.companyId).eq("status","POSTED").eq("tax_mode","GST").gte("invoice_date",from).lte("invoice_date",to).order("invoice_date").range(offset,offset+999)
+            :await supabase!.from("purchases").select("id,bill_number,bill_date,tax_mode,supply_type,place_of_supply_state_code").eq("company_id",company.companyId).eq("status","POSTED").eq("tax_mode","GST").gte("bill_date",from).lte("bill_date",to).order("bill_date").range(offset,offset+999);
+          if(q.error)throw q.error;
+          result.push(...(q.data??[]));
+          if((q.data??[]).length<1000)break;
+        }
+        return result;
+      }
+      const [s,p]=await Promise.all([fetchHeaders("sales"),fetchHeaders("purchases")]);
       const sh=(s.data??[]).map((x:any)=>({id:x.id,number:x.invoice_number,date:x.invoice_date,tax_mode:x.tax_mode,supply_type:x.supply_type,place_of_supply_state_code:x.place_of_supply_state_code})) as Header[];
       const ph=(p.data??[]).map((x:any)=>({id:x.id,number:x.bill_number,date:x.bill_date,tax_mode:x.tax_mode,supply_type:x.supply_type,place_of_supply_state_code:x.place_of_supply_state_code})) as Header[];
       async function fetchLines(table:"sale_items"|"purchase_items",ids:string[]){
@@ -38,9 +46,12 @@ export default function GstReports(){
         for(let i=0;i<ids.length;i+=100){
           const batch=ids.slice(i,i+100);if(!batch.length)continue;
           const fk=table==="sale_items"?"sale_id":"purchase_id";
-          const q=await supabase!.from(table).select("id,description,hsn_code,tax_rate_bps,tax_type,tax_paise,line_total_paise,discount_paise").eq("company_id",company.companyId).in(fk,batch).range(0,999);
-          if(q.error)throw q.error;
-          result.push(...(q.data??[]) as TaxLine[]);
+          for(let offset=0;;offset+=1000){
+            const q=await supabase!.from(table).select("id,description,hsn_code,tax_rate_bps,tax_type,tax_paise,line_total_paise,discount_paise").eq("company_id",company.companyId).in(fk,batch).range(offset,offset+999);
+            if(q.error)throw q.error;
+            result.push(...(q.data??[]) as TaxLine[]);
+            if((q.data??[]).length<1000)break;
+          }
         }
         return result;
       }
