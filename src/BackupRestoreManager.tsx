@@ -44,13 +44,13 @@ function fromBase64(value: string): Uint8Array {
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return bytes;
 }
-function isRecord(value: unknown): value is Record<string, unknown> {
+function bufferSource(value: Uint8Array): ArrayBuffer {\n  const copy = new Uint8Array(value.byteLength);\n  copy.set(value);\n  return copy.buffer;\n}\nfunction isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 async function deriveKey(password: string, salt: Uint8Array) {
-  const material = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveKey"]);
+  const material = await crypto.subtle.importKey("raw", bufferSource(encoder.encode(password)), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+    { name: "PBKDF2", salt: bufferSource(salt), iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
     material,
     { name: "AES-GCM", length: 256 },
     false,
@@ -61,7 +61,7 @@ async function encryptSnapshot(snapshot: Snapshot, password: string): Promise<En
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await deriveKey(password, salt);
-  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoder.encode(JSON.stringify(snapshot)));
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv: bufferSource(iv) }, key, bufferSource(encoder.encode(JSON.stringify(snapshot))));
   return {
     format: FORMAT, version: BACKUP_VERSION, encryption: "AES-256-GCM", kdf: "PBKDF2-SHA256",
     iterations: PBKDF2_ITERATIONS, salt: toBase64(salt), iv: toBase64(iv), ciphertext: toBase64(new Uint8Array(ciphertext)),
@@ -75,7 +75,7 @@ async function decryptSnapshot(envelope: Envelope, password: string): Promise<un
   }
   const key = await deriveKey(password, fromBase64(envelope.salt));
   const clear = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: fromBase64(envelope.iv) }, key, fromBase64(envelope.ciphertext),
+    { name: "AES-GCM", iv: bufferSource(fromBase64(envelope.iv)) }, key, bufferSource(fromBase64(envelope.ciphertext)),
   );
   return JSON.parse(decoder.decode(clear)) as unknown;
 }
