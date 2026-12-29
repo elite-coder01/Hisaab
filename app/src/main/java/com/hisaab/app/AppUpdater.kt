@@ -14,8 +14,8 @@ object AppUpdater {
  private const val PREFS="hisaab_updates"
  private const val KEY_AUTO="auto_enabled"
  private const val KEY_DOWNLOAD="download_id"
+ private const val KEY_TAG="download_tag"
  private const val RELEASE_API="https://api.github.com/repos/elite-coder01/Hisaab/releases/latest"
- private const val CURRENT_VERSION="0.1.0"
 
  fun isAutoUpdateEnabled(context:Context)=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getBoolean(KEY_AUTO,true)
  fun setAutoUpdateEnabled(context:Context,enabled:Boolean){context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().putBoolean(KEY_AUTO,enabled).apply()}
@@ -24,14 +24,21 @@ object AppUpdater {
    val conn=(URL(RELEASE_API).openConnection() as HttpURLConnection).apply{connectTimeout=12000;readTimeout=12000;setRequestProperty("Accept","application/vnd.github+json");setRequestProperty("User-Agent","HISAAB-Android")}
    val body=conn.inputStream.bufferedReader().use{it.readText()};conn.disconnect()
    val release=JSONObject(body);val tag=release.optString("tag_name").removePrefix("v")
-   if(!isNewer(tag,CURRENT_VERSION)) return@withContext "HISAAB is up to date (v$CURRENT_VERSION)."
+   if(!isNewer(tag,BuildConfig.VERSION_NAME)) return@withContext "HISAAB is up to date (v${BuildConfig.VERSION_NAME})."
+   val prefs=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE)
+   val oldTag=prefs.getString(KEY_TAG,"")
+   val oldId=prefs.getLong(KEY_DOWNLOAD,-1L)
+   if(oldTag==tag && oldId>0L){
+    val dm=context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    dm.query(DownloadManager.Query().setFilterById(oldId))?.use{if(it.moveToFirst()){val s=it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));if(s==DownloadManager.STATUS_PENDING||s==DownloadManager.STATUS_RUNNING||s==DownloadManager.STATUS_PAUSED)return@withContext "Update v$tag is already downloading.";if(s==DownloadManager.STATUS_SUCCESSFUL)return@withContext "Update v$tag is downloaded and ready to install."}}
+   }
    val assets=release.optJSONArray("assets") ?: return@withContext "New version found, but no APK is attached to the release."
    var apkUrl:String?=null
    for(i in 0 until assets.length()){val a=assets.getJSONObject(i);if(a.optString("name").endsWith(".apk",true)){apkUrl=a.optString("browser_download_url");break}}
    if(apkUrl.isNullOrBlank()) return@withContext "New version found, but the APK asset is missing."
    val dm=context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-   val request=DownloadManager.Request(Uri.parse(apkUrl)).setTitle("HISAAB update v$tag").setDescription("Downloading the latest HISAAB update").setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED).setDestinationInExternalFilesDir(context,Environment.DIRECTORY_DOWNLOADS,"hisaab-update.apk")
-   val id=dm.enqueue(request);context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().putLong(KEY_DOWNLOAD,id).apply()
+   val request=DownloadManager.Request(Uri.parse(apkUrl)).setTitle("HISAAB update v$tag").setDescription("Downloading the latest HISAAB update").setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED).setDestinationInExternalFilesDir(context,Environment.DIRECTORY_DOWNLOADS,"hisaab-update-$tag.apk")
+   val id=dm.enqueue(request);prefs.edit().putLong(KEY_DOWNLOAD,id).putString(KEY_TAG,tag).apply()
    "Update v$tag found. Download started; Android will ask before installing."
   } catch(e:Exception) { "Update check failed: ${e.message ?: "network error"}" }
  }
