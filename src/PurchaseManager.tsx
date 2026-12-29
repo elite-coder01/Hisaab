@@ -67,7 +67,18 @@ export default function PurchaseManager(_props:Props){
     if(!company?.companyId)return;
     const drafts=await listLocalDocumentDrafts(company.companyId,"PURCHASE");
     setLocalDrafts(drafts);
-    if(!supabase||!navigator.onLine)return;
+    if(!supabase||!navigator.onLine) {
+      const db=await getLocalDatabase();
+      const [partyRows,productRows]=await Promise.all([
+        db.select<{payload_json:string}[]>("SELECT payload_json FROM cached_entities WHERE company_id=? AND entity_type='party'",[company.companyId]),
+        db.select<{payload_json:string}[]>("SELECT payload_json FROM cached_entities WHERE company_id=? AND entity_type='product'",[company.companyId]),
+      ]);
+      const parties=partyRows.flatMap(row=>{try{return [JSON.parse(row.payload_json) as Supplier & {_kind?:string}];}catch{return [];}});
+      const cachedProducts=productRows.flatMap(row=>{try{return [JSON.parse(row.payload_json) as Product];}catch{return [];}});
+      setSuppliers(parties.filter(row=>(row as Supplier & {_kind?:string})._kind==="suppliers"||!("_kind" in row)));
+      setProducts(cachedProducts.filter(row=>!(row as Product & {deleted_at?:string|null}).deleted_at));
+      return;
+    }
     const session=await supabase.auth.getSession();
     if(!session.data.session)return;
     const [s,p,b]=await Promise.all([
