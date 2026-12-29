@@ -56,21 +56,28 @@ export default function YearEndManager(){
   const loadPreview=useCallback(async()=>{
     if(!company?.companyId||!supabase||!selected)return;
     try{
-      const [a,e]=await Promise.all([
-        supabase.from("accounts").select("id,account_type").eq("company_id",company.companyId).in("account_type",["INCOME","EXPENSE"]),
-        supabase.from("journal_entries").select("id,entry_date,source_type").eq("company_id",company.companyId).eq("status","POSTED").gte("entry_date",selected.start).lte("entry_date",selected.end).range(0,999)
-      ]);
-      if(a.error)throw a.error;if(e.error)throw e.error;
-      const entries=(e.data??[]) as Entry[];
-      const ids=entries.map(x=>x.id);
+      const a=await supabase.from("accounts").select("id,account_type").eq("company_id",company.companyId).in("account_type",["INCOME","EXPENSE"]);
+      if(a.error)throw a.error;
       const accountTypes=new Map((a.data??[] as Account[]).map(x=>[x.id,x.account_type]));
+      const entries:Entry[]=[];
+      for(let offset=0;;offset+=1000){
+        const e=await supabase.from("journal_entries").select("id,entry_date,source_type").eq("company_id",company.companyId).eq("status","POSTED").gte("entry_date",selected.start).lte("entry_date",selected.end).range(offset,offset+999);
+        if(e.error)throw e.error;
+        entries.push(...(e.data??[]) as Entry[]);
+        if((e.data??[]).length<1000)break;
+      }
+      const ids=entries.map(x=>x.id);
       const balances=new Map<string,{debit:number;credit:number}>();
       for(let i=0;i<ids.length;i+=100){
-        const q=await supabase.from("journal_lines").select("account_id,debit_paise,credit_paise").eq("company_id",company.companyId).in("journal_entry_id",ids.slice(i,i+100)).range(0,999);
-        if(q.error)throw q.error;
-        for(const line of (q.data??[]) as Line[]){
-          const current=balances.get(line.account_id)??{debit:0,credit:0};
-          current.debit+=Number(line.debit_paise);current.credit+=Number(line.credit_paise);balances.set(line.account_id,current);
+        const batch=ids.slice(i,i+100);
+        for(let offset=0;;offset+=1000){
+          const q=await supabase.from("journal_lines").select("account_id,debit_paise,credit_paise").eq("company_id",company.companyId).in("journal_entry_id",batch).range(offset,offset+999);
+          if(q.error)throw q.error;
+          for(const line of (q.data??[]) as Line[]){
+            const current=balances.get(line.account_id)??{debit:0,credit:0};
+            current.debit+=Number(line.debit_paise);current.credit+=Number(line.credit_paise);balances.set(line.account_id,current);
+          }
+          if((q.data??[]).length<1000)break;
         }
       }
       let inc=0,exp=0;
