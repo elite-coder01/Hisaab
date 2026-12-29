@@ -21,6 +21,7 @@ type Snapshot = {
   syncCursors: LocalRow[];
   localMeta: LocalRow[];
   localSettings: LocalRow[];
+  localDocumentDrafts: LocalRow[];
 };
 type Envelope = {
   format: typeof FORMAT;
@@ -102,6 +103,7 @@ function validateSnapshot(value: unknown, companyId: string): Snapshot {
     syncCursors: requireArray(value.syncCursors, "sync cursors"),
     localMeta: requireArray(value.localMeta, "local metadata"),
     localSettings: requireArray(value.localSettings, "local settings"),
+    localDocumentDrafts: value.localDocumentDrafts === undefined ? [] : requireArray(value.localDocumentDrafts, "local document drafts"),
   };
 }
 function textField(row: LocalRow, field: string): string {
@@ -157,6 +159,7 @@ export default function BackupRestoreManager() {
         db.select<LocalRow[]>("SELECT * FROM sync_cursors WHERE company_id=?", [company.companyId]),
         db.select<LocalRow[]>("SELECT key,value,updated_at FROM local_meta WHERE key='default_warehouse_id'"),
         db.select<LocalRow[]>("SELECT key,value,updated_at FROM local_settings"),
+        db.select<LocalRow[]>("SELECT * FROM local_document_drafts WHERE company_id=? ORDER BY updated_at", [company.companyId]),
       ]);
       const snapshot: Snapshot = { format: FORMAT, version: BACKUP_VERSION, createdAt: new Date().toISOString(), companyId: company.companyId, cachedEntities, syncOutbox, syncCursors, localMeta, localSettings, localDocumentDrafts };
       const envelope = await encryptSnapshot(snapshot, backupPassword);
@@ -267,7 +270,7 @@ export default function BackupRestoreManager() {
         const payload: unknown = JSON.parse(payloadJson);
         if (!isRecord(payload)) throw new Error("A local document draft is invalid.");
         await db.execute(
-          "INSERT INTO local_document_drafts(id,company_id,doc_type,payload_json,created_at,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET payload_json=excluded.payload_json,updated_at=excluded.updated_at WHERE local_document_drafts.company_id=excluded.company_id AND local_document_drafts.doc_type=excluded.doc_type",
+          "INSERT INTO local_document_drafts(id,company_id,doc_type,payload_json,created_at,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET payload_json=excluded.payload_json,updated_at=excluded.updated_at WHERE local_document_drafts.company_id=excluded.company_id AND local_document_drafts.doc_type=excluded.doc_type AND local_document_drafts.updated_at<=excluded.updated_at",
           [draftId, company.companyId, docType, payloadJson, textField(row, "created_at"), textField(row, "updated_at")],
         );
       }
