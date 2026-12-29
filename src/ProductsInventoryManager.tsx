@@ -467,7 +467,7 @@ export default function ProductsInventoryManager(_props: Props) {
       {(error||notice)&&<div className={`party-feedback ${error?"party-error":"party-notice"}`} role={error?"alert":"status"}>{error||notice}<button onClick={()=>{setError("");setNotice("");}} aria-label="Dismiss"><X size={14}/></button></div>}
       <div className="inventory-metrics">
         <div><span>Active products</span><strong>{products.length}</strong></div>
-        <div><span>Units in stock</span><strong>{movements.length?Array.from(stockByProduct.values()).reduce((sum,v)=>sum+v.quantity,0).toLocaleString("en-IN",{maximumFractionDigits:3}):"0"}</strong></div>
+        <div><span>Products in stock</span><strong>{products.filter((p)=>p.track_inventory&&(stockByProduct.get(p.id)?.quantity??0)>0).length}</strong></div>
         <div><span>Categories</span><strong>{categories.length}</strong></div>
       </div>
       <div className="inventory-toolbar">
