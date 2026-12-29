@@ -156,6 +156,7 @@ jobs:
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
@@ -164,7 +165,8 @@ jobs:
           test -s "$app_gradle"
           {
             printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
-            printf 'password=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
+            printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
             printf 'storeFile=%s\n' "$HISAAB_KEYSTORE_PATH"
           } > "$android_dir/keystore.properties"
           chmod 600 "$android_dir/keystore.properties" "$HISAAB_KEYSTORE_PATH"
@@ -195,9 +197,9 @@ jobs:
                       val keystoreProperties = Properties()
                       keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
                       keyAlias = keystoreProperties["keyAlias"] as String
-                      keyPassword = keystoreProperties["password"] as String
+                      keyPassword = keystoreProperties["keyPassword"] as String
                       storeFile = file(keystoreProperties["storeFile"] as String)
-                      storePassword = keystoreProperties["password"] as String
+                      storePassword = keystoreProperties["storePassword"] as String
                   }
               }
 
