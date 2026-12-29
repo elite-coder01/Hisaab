@@ -2,12 +2,20 @@ use tauri_plugin_sql::{Migration, MigrationKind};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let local_migrations = vec![Migration {
-        version: 1,
-        description: "create_offline_sync_store",
-        sql: include_str!("../migrations/001_offline_sync_store.sql"),
-        kind: MigrationKind::Up,
-    }];
+    let local_migrations = vec![
+        Migration {
+            version: 1,
+            description: "create_offline_sync_store",
+            sql: include_str!("../migrations/001_offline_sync_store.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 2,
+            description: "index_party_cache_and_sync_queue",
+            sql: include_str!("../migrations/002_party_cache_indexes.sql"),
+            kind: MigrationKind::Up,
+        },
+    ];
 
     tauri::Builder::default()
         .plugin(
