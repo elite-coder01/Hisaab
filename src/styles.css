@@ -610,3 +610,8 @@ h1 { font: 800 27px system-ui, sans-serif; letter-spacing: -.04em; margin: 0; co
 .party-conflict-copy span{overflow-wrap:anywhere}
 .party-conflict-actions{display:flex;gap:8px;flex-wrap:wrap;flex-shrink:0}
 @media(max-width:680px){.party-conflict-row{align-items:stretch;flex-direction:column}.party-conflict-actions>*{flex:1 1 100%}.party-conflict-heading{flex-direction:column}}
+
+
+/* Android edge-to-edge status bar: keep the system icons visible and reserve their safe area. */
+html, body, #root { min-height: 100%; }
+#root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
