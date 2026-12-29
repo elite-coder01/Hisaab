@@ -133,7 +133,7 @@ export default function PartyManager({ kind }: Props) {
       if (!userId) return;
       const db = await getLocalDatabase();
       const queue = await db.select<OutboxRow[]>(
-        "SELECT operation_id,entity_id,payload_json,base_version,status FROM sync_outbox WHERE company_id=? AND status='PENDING' ORDER BY created_at ASC",
+        "SELECT operation_id,entity_id,payload_json,base_version,status FROM sync_outbox WHERE company_id=? AND entity_type='party' AND status='PENDING' ORDER BY created_at ASC",
         [company.companyId],
       );
       for (const operation of queue) {
@@ -324,7 +324,7 @@ export default function PartyManager({ kind }: Props) {
       );
       const serverVersion = Number(cached[0]?.server_version ?? 0);
       const queue = await db.select<{ base_version: number }[]>(
-        "SELECT base_version FROM sync_outbox WHERE company_id=? AND entity_id=? AND status='PENDING' ORDER BY created_at DESC LIMIT 1",
+        "SELECT base_version FROM sync_outbox WHERE company_id=? AND entity_type='party' AND entity_id=? AND status='PENDING' ORDER BY created_at DESC LIMIT 1",
         [company.companyId, party.id],
       );
       const baseVersion = queue[0]?.base_version ?? serverVersion;
