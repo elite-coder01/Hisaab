@@ -16,7 +16,7 @@ data class PartyEntity(
  val createdAt:Long=System.currentTimeMillis()
 )
 
-@Entity(tableName = "products", indices = [Index("name"),Index("sku",unique=true)])
+@Entity(tableName = "products", indices = [Index("name"),Index("sku")])
 data class ProductEntity(
  @PrimaryKey(autoGenerate=true) val id:Long=0,
  val name:String,
