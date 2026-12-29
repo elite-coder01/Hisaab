@@ -84,9 +84,16 @@ async function queueParty(db: Awaited<ReturnType<typeof getLocalDatabase>>, part
 }
 
 function readPartyRows(rows: CachedRow[]): Party[] {
-  return rows.map((row) => {
-    try { return { ...(JSON.parse(row.payload_json) as Party), _serverVersion: Number(row.server_version) }; } catch { return null; }
-  }).filter((row): row is Party => Boolean(row));
+  const parties: Party[] = [];
+  for (const row of rows) {
+    try {
+      const parsed = JSON.parse(row.payload_json) as Party;
+      parties.push({ ...parsed, _serverVersion: Number(row.server_version) });
+    } catch {
+      // Ignore malformed cache rows without discarding valid local records.
+    }
+  }
+  return parties;
 }
 
 export default function PartyManager({ kind }: Props) {
