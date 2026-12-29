@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Banknote, Cloud, CloudOff, RefreshCw, Send, Wallet } from "lucide-react";
 import { useActiveCompany } from "./AuthGate";
 import { supabase } from "./lib/supabase";
+import { listLocalDocumentDrafts, saveLocalDocumentDraft, type LocalDocumentDraft } from "./lib/localDrafts";
 
 type Party={id:string;name:string;phone:string};
 type Invoice={id:string;number:string;party_id:string;date:string;total:number;allocated:number;kind:"RECEIPT"|"PAYMENT"};
@@ -17,6 +18,7 @@ export default function PaymentManager(){
   const [suppliers,setSuppliers]=useState<Party[]>([]);
   const [invoices,setInvoices]=useState<Invoice[]>([]);
   const [payments,setPayments]=useState<Payment[]>([]);
+  const [localDrafts,setLocalDrafts]=useState<LocalDocumentDraft[]>([]);
   const [partyId,setPartyId]=useState("");
   const [invoiceId,setInvoiceId]=useState("");
   const [amount,setAmount]=useState("");
@@ -38,7 +40,10 @@ export default function PaymentManager(){
   const totalPayment=payments.filter(p=>p.transaction_type==="PAYMENT"&&p.status==="POSTED").reduce((a,p)=>a+p.amount_paise,0);
 
   const load=useCallback(async()=>{
-    if(!company?.companyId||!supabase)return;
+    if(!company?.companyId)return;
+    const local=await listLocalDocumentDrafts(company.companyId,"PAYMENT");
+    setLocalDrafts(local);
+    if(!navigator.onLine||!supabase)return;
     const [c,s,sales,purchases,pay,alloc]=await Promise.all([
       supabase.from("customers").select("id,name,phone").eq("company_id",company.companyId).is("deleted_at",null).order("name"),
       supabase.from("suppliers").select("id,name,phone").eq("company_id",company.companyId).is("deleted_at",null).order("name"),
@@ -61,6 +66,17 @@ export default function PaymentManager(){
   useEffect(()=>{let alive=true;setLoading(true);load().catch(e=>alive&&setError(e.message||"Could not load payments.")).finally(()=>alive&&setLoading(false));return()=>{alive=false;};},[load]);
   useEffect(()=>{const on=()=>setOnline(true),off=()=>setOnline(false);window.addEventListener("online",on);window.addEventListener("offline",off);return()=>{window.removeEventListener("online",on);window.removeEventListener("offline",off);};},[]);
 
+  async function saveDeviceDraft(){
+    if(!company?.companyId){setError("Select a business first.");return;}
+    const paise=Math.round((Number(amount)||0)*100);
+    if(!partyId||!invoiceId||paise<=0){setError("Select a party, invoice and valid amount before saving.");return;}
+    await saveLocalDocumentDraft(company.companyId,"PAYMENT",crypto.randomUUID(),{type,partyId,invoiceId,amountPaise:paise,method,date,reference,notes});
+    setNotice("Payment draft saved on this device. It is not posted to the ledger.");setError("");await load();
+  }
+  function useDeviceDraft(draft:LocalDocumentDraft){
+    const p=JSON.parse(draft.payload_json) as {type:"RECEIPT"|"PAYMENT";partyId:string;invoiceId:string;amountPaise:number;method:string;date:string;reference:string;notes:string};
+    setType(p.type);setPartyId(p.partyId);setInvoiceId(p.invoiceId);setAmount((p.amountPaise/100).toFixed(2));setMethod(p.method);setDate(p.date);setReference(p.reference);setNotes(p.notes);setNotice("Local draft loaded. Review the invoice balance before posting.");setError("");
+  }
   function changeType(v:"RECEIPT"|"PAYMENT"){setType(v);setPartyId("");setInvoiceId("");setAmount("");setError("");setNotice("");}
   function changeParty(v:string){setPartyId(v);setInvoiceId("");setAmount("");}
   function changeInvoice(v:string){setInvoiceId(v);const inv=filteredInvoices.find(i=>i.id===v);setAmount(inv?((inv.total-inv.allocated)/100).toFixed(2):"");}
@@ -83,7 +99,7 @@ export default function PaymentManager(){
     }catch(e:any){setError(e.message||"Payment could not be posted.");}
     finally{setSaving(false);}
   }
-  if(!supabase)return <div className="payment-page"><div className="party-feedback party-error">Supabase connection is not configured.</div></div>;
+  if(!supabase&&!company?.companyId)return <div className="payment-page"><div className="party-feedback party-error">Select a business before recording payments.</div></div>;
 
   return <div className="payment-page">
     <div className="payment-heading"><div><div className="eyebrow">CASH FLOW & SETTLEMENTS</div><h2>Payments</h2><p>Record customer receipts and supplier payments against posted invoices.</p></div>
@@ -117,10 +133,11 @@ export default function PaymentManager(){
           <label>Reference<input value={reference} onChange={e=>setReference(e.target.value)} placeholder="UPI / cheque reference"/></label>
         </div>
         <label>Notes<textarea rows={2} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Optional notes"/></label>
-        <button className="primary-button payment-submit" disabled={saving||loading||!online} onClick={()=>void submit()}><Send size={16}/>{saving?"Posting…":type==="RECEIPT"?"Post receipt":"Post supplier payment"}</button>
+        <div className="payment-submit-actions"><button className="primary-button payment-submit" disabled={saving||loading||!online||!supabase} onClick={()=>void submit()}><Send size={16}/>{saving?"Posting…":type==="RECEIPT"?"Post receipt":"Post supplier payment"}</button><button className="secondary-button" type="button" onClick={()=>void saveDeviceDraft()} disabled={saving||loading}>Save device draft</button></div>
         <p className="payment-hint">Posting creates an immutable payment record, allocates it to the invoice and creates balanced ledger entries. Posted payments are locked; a dedicated reversal workflow is planned separately.</p>
       </section>
       <section className="panel payment-history">
+        {localDrafts.length>0&&<div className="payment-local-drafts"><strong>Device-only drafts ({localDrafts.length})</strong><span>Not posted and not included in balances. Load one to review and post when online.</span>{localDrafts.map(d=>{const p=JSON.parse(d.payload_json) as {type:string;date:string;amountPaise:number;reference:string};return <div className="payment-local-row" key={d.id}><span>{p.type==="RECEIPT"?"Receipt":"Supplier payment"} · {p.date} · {p.reference||"No reference"}</span><strong>{fmt(p.amountPaise)}</strong><button className="secondary-button" type="button" onClick={()=>useDeviceDraft(d)}>Load</button></div>;})}</div>}
         <div className="payment-history-heading"><div><div className="eyebrow">TRANSACTION REGISTER</div><h3>Recent payments</h3></div><button className="secondary-button" onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button></div>
         {loading?<div className="party-empty"><RefreshCw className="spin"/>Loading payments…</div>:payments.length===0?<div className="party-empty"><Banknote size={25}/><strong>No payment records</strong><span>Receipts and supplier payments will appear here.</span></div>:
           <div className="party-table-scroll"><table className="party-table"><thead><tr><th>Number</th><th>Date</th><th>Party</th><th>Type</th><th>Method</th><th>Amount</th><th>Status</th></tr></thead><tbody>
