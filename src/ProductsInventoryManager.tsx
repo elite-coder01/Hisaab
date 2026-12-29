@@ -247,13 +247,38 @@ export default function ProductsInventoryManager(_props: Props) {
           }
         } else if (op.entity_type === "stock_movement") {
           const m = payload as Movement;
-          const result = await supabase.rpc("apply_stock_movement", {
-            p_movement_id: m.id, p_company_id: m.company_id, p_product_id: m.product_id,
-            p_warehouse_id: m.warehouse_id, p_movement_type: m.movement_type,
-            p_quantity_delta: m.quantity_delta, p_unit_cost_paise: m.unit_cost_paise, p_reason: m.reason,
-          });
-          if (result.error) failure = result.error.message;
-          else await cacheEntity(db,company.companyId,"stock_movement",m.id,m,0);
+          const movementFields = "id,company_id,product_id,warehouse_id,movement_type,quantity_delta,unit_cost_paise,reason,created_at";
+          const existing = await supabase.from("stock_movements").select(movementFields).eq("id",m.id).eq("company_id",company.companyId).maybeSingle();
+          if (existing.error) {
+            failure = existing.error.message;
+          } else if (existing.data) {
+            const row = existing.data as Movement;
+            const same = row.product_id === m.product_id &&
+              Number(row.quantity_delta) === Number(m.quantity_delta) &&
+              row.movement_type === m.movement_type &&
+              (!m.warehouse_id || row.warehouse_id === m.warehouse_id) &&
+              row.reason === m.reason;
+            if (!same) failure = "A stock movement with this ID already exists with different data.";
+            else await cacheEntity(db,company.companyId,"stock_movement",m.id,{...row,_kind:"stock_movement"},0);
+          } else {
+            const inserted = await supabase.from("stock_movements").insert({
+              id:m.id,company_id:m.company_id,product_id:m.product_id,warehouse_id:m.warehouse_id,
+              movement_type:m.movement_type,quantity_delta:m.quantity_delta,unit_cost_paise:m.unit_cost_paise,
+              reference_type:"MANUAL",reason:m.reason,created_by:userId,
+            }).select(movementFields).single();
+            if (inserted.error) {
+              const duplicate = await supabase.from("stock_movements").select(movementFields).eq("id",m.id).eq("company_id",company.companyId).maybeSingle();
+              const row = duplicate.data as Movement | null;
+              if (!duplicate.error && row && row.product_id === m.product_id &&
+                Number(row.quantity_delta) === Number(m.quantity_delta) && row.movement_type === m.movement_type &&
+                (!m.warehouse_id || row.warehouse_id === m.warehouse_id) && row.reason === m.reason) {
+                await cacheEntity(db,company.companyId,"stock_movement",m.id,{...row,_kind:"stock_movement"},0);
+              } else failure = inserted.error.message;
+            } else {
+              const row = inserted.data as Movement;
+              await cacheEntity(db,company.companyId,"stock_movement",m.id,{...row,_kind:"stock_movement"},0);
+            }
+          }
         }
         if (!failure) {
           await db.execute("UPDATE sync_outbox SET status='ACKNOWLEDGED',payload_json='{}',acknowledged_at=CURRENT_TIMESTAMP,last_error='' WHERE operation_id=?", [op.operation_id]);
