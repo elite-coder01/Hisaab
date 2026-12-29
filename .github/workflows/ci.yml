@@ -31,3 +31,37 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: npm install --no-audit --no-fund
       - run: npm run tauri -- build
+      - name: Prepare Windows installer payload
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installer = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $installer) { throw "Tauri NSIS installer was not produced." }
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+          Copy-Item $installer.FullName "dist/HISAAB-Desktop-Payload.exe"
+          $hash = (Get-FileHash "dist/HISAAB-Desktop-Payload.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash *HISAAB-Desktop-Payload.exe" | Set-Content "dist/HISAAB-SHA256SUMS.txt" -Encoding ascii
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed." }
+      - name: Build GitHub bootstrap installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $compiler)) { throw "Inno Setup compiler not found: $compiler" }
+          & $compiler "installer/HISAAB-Setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Bootstrap installer compilation failed." }
+          if (-not (Test-Path "dist/HISAAB-Setup.exe")) { throw "HISAAB-Setup.exe was not created." }
+      - name: Upload Windows installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: HISAAB-Windows-Installers
+          path: |
+            dist/HISAAB-Setup.exe
+            dist/HISAAB-Desktop-Payload.exe
+            dist/HISAAB-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
