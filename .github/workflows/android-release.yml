@@ -248,22 +248,8 @@ jobs:
           test -x "$apksigner"
           "$apksigner" verify --verbose --print-certs "$apk"
           mkdir -p release-assets
-          cp "$apk" release-assets/HISAAB-Android-arm64.apk
-          cd release-assets
-          sha256sum HISAAB-Android-arm64.apk > SHA256SUMS.txt
-          checksum="$(cut -d ' ' -f 1 SHA256SUMS.txt)"
-          download_url="https://github.com/$REPOSITORY/releases/download/$RELEASE_TAG/HISAAB-Android-arm64.apk"
-          jq -n \
-            --arg version "$RELEASE_VERSION" \
-            --arg tag "$RELEASE_TAG" \
-            --arg packageName "com.hisaab.accounting" \
-            --arg apkUrl "$download_url" \
-            --arg sha256 "$checksum" \
-            '{app:"HISAAB", packageName:$packageName, version:$version, tag:$tag, platform:"android", architecture:"arm64-v8a", artifact:"HISAAB-Android-arm64.apk", downloadUrl:$apkUrl, sha256:$sha256}' \
-            > latest.json
-          echo "apk_path=release-assets/HISAAB-Android-arm64.apk" >> "$GITHUB_OUTPUT"
-          echo "sha256=$checksum" >> "$GITHUB_OUTPUT"
-          cat latest.json
+          cp "$apk" release-assets/HISAAB.apk
+          echo "apk_path=release-assets/HISAAB.apk" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -274,9 +260,8 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
           name: HISAAB Android ${{ steps.version.outputs.tag }}
-          generate_release_notes: true
+          generate_release_notes: false
+          body: ""
           fail_on_unmatched_files: true
           files: |
-            release-assets/HISAAB-Android-arm64.apk
-            release-assets/SHA256SUMS.txt
-            release-assets/latest.json
+            release-assets/HISAAB.apk
