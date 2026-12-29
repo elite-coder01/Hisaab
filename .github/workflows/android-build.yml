@@ -40,8 +40,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      # Do not use the action's default "tools" package. It is obsolete and
-      # causes sdkmanager to fail before the Android build even starts.
+      # Avoid the action's obsolete default "tools" package.
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -63,8 +62,16 @@ jobs:
       - name: Install frontend dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Generate Android and desktop icons
-        run: npx tauri icon src-tauri/icons/hisaab-source.svg --output src-tauri/icons
+      - name: Generate and verify app icons
+        working-directory: src-tauri
+        run: |
+          ../node_modules/.bin/tauri icon icons/hisaab-source.svg --output icons
+          test -f icons/icon.ico
+          test -f icons/icon.icns
+          test -f icons/icon.png
+          test -f icons/32x32.png
+          test -f icons/128x128.png
+          test -f "icons/128x128@2x.png"
 
       - name: Initialize Android project
         run: npx tauri android init --ci
