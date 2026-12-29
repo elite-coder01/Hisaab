@@ -186,7 +186,7 @@ jobs:
           if "import java.util.Properties" not in text:
               imports.append("import java.util.Properties")
           if imports:
-              text = "\\n".join(imports) + "\\n" + text
+              text = "\n".join(imports) + "\n" + text
 
           signing = '''
               signingConfigs {
@@ -202,16 +202,16 @@ jobs:
               }
 
           '''
-          match = re.search(r"(?m)^\\s*buildTypes\\s*\\{", text)
+          match = re.search(r"(?m)^\s*buildTypes\s*\{", text)
           if not match:
               raise SystemExit("Could not find buildTypes block in generated app/build.gradle.kts")
           text = text[:match.start()] + signing + text[match.start():]
 
-          release = re.search(r'getByName\\("release"\\)\\s*\\{', text)
+          release = re.search(r'getByName\("release"\)\s*\{', text)
           if not release:
               raise SystemExit("Could not find getByName(\\\"release\\\") block")
           insert_at = release.end()
-          text = text[:insert_at] + '\\n            signingConfig = signingConfigs.getByName("release")' + text[insert_at:]
+          text = text[:insert_at] + '\n            signingConfig = signingConfigs.getByName("release")' + text[insert_at:]
           path.write_text(text)
           print("Configured signed release build in", path)
           PY
