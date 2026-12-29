@@ -3,7 +3,7 @@ import { getLocalDatabase } from "./localDb";
 export type LocalDocumentDraft = {
   id: string;
   company_id: string;
-  doc_type: "SALE" | "PURCHASE";
+  doc_type: "SALE" | "PURCHASE" | "PAYMENT" | "EXPENSE";
   payload_json: string;
   created_at: string;
   updated_at: string;
