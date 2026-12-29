@@ -66,13 +66,30 @@ export function AuthGate({ children }: Props) {
       .then(({ data, error: queryError }) => {
         if (!alive) return;
         if (queryError) {
-          setError(queryError.message);
-          setCompanies([]);
+          try {
+            const cached = JSON.parse(window.localStorage.getItem("hisaab.activeCompany.v1") ?? "null") as { userId?: string; company?: Company } | null;
+            if (cached?.userId === session.user.id && cached.company?.id && cached.company.name) {
+              setCompanies([cached.company]);
+              setActiveCompany(cached.company);
+              setNotice("Offline workspace loaded. Cloud data will refresh when internet returns.");
+            } else {
+              setError(queryError.message);
+              setCompanies([]);
+            }
+          } catch {
+            setError(queryError.message);
+            setCompanies([]);
+          }
         } else {
           const list = (data ?? []) as Company[];
           setCompanies(list);
           const savedId = window.localStorage.getItem("hisaab.activeCompanyId");
-          setActiveCompany(list.find((item) => item.id === savedId) ?? list[0] ?? null);
+          const selected = list.find((item) => item.id === savedId) ?? list[0] ?? null;
+          setActiveCompany(selected);
+          if (selected) {
+            window.localStorage.setItem("hisaab.activeCompanyId", selected.id);
+            window.localStorage.setItem("hisaab.activeCompany.v1", JSON.stringify({ userId: session.user.id, company: selected }));
+          }
         }
         setBusy(false);
       });
@@ -128,6 +145,7 @@ export function AuthGate({ children }: Props) {
       if (createError) throw createError;
       const company = data as Company;
       window.localStorage.setItem("hisaab.activeCompanyId", company.id);
+      window.localStorage.setItem("hisaab.activeCompany.v1", JSON.stringify({ userId: session.user.id, company }));
       setCompanies([company]);
       setActiveCompany(company);
     } catch (cause) {
@@ -142,10 +160,12 @@ export function AuthGate({ children }: Props) {
     const { error: signOutError } = await supabase.auth.signOut();
     if (signOutError) setError(signOutError.message);
     window.localStorage.removeItem("hisaab.activeCompanyId");
+    window.localStorage.removeItem("hisaab.activeCompany.v1");
   }
 
   function chooseCompany(company: Company) {
     window.localStorage.setItem("hisaab.activeCompanyId", company.id);
+    if (session?.user.id) window.localStorage.setItem("hisaab.activeCompany.v1", JSON.stringify({ userId: session.user.id, company }));
     setActiveCompany(company);
   }
 
