@@ -1,7 +1,11 @@
 # HISAAB Android
 Native Android accounting and inventory app foundation.
 
-## Build verification
+## Build and release status
+
+Automated APK build workflows and signed APK release workflows have been removed from this repository. Android source code and Gradle project files are retained for development; no APK is built or published automatically.
+
+
 Pushes to `preview-ui` run GitHub Actions and upload a debug APK artifact. Debug APKs are for testing only and are not eligible for reliable in-place production updates.
 
 ## Automatic updates
