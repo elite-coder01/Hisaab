@@ -109,15 +109,15 @@ export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER
   const balanceEquity=reportRows.filter(x=>x.account.account_type==="EQUITY");
   const totalAssets=balanceAssets.reduce((n,x)=>n+x.balance,0);
   const totalLiabilities=balanceLiabilities.reduce((n,x)=>n+x.balance,0);
-  const fiscalStart=Number(to.slice(5,7))>=4?to.slice(0,4)+"-04-01":String(Number(to.slice(0,4))-1)+"-04-01";
-  const currentFyProfit=accounts.filter(a=>a.account_type==="INCOME"||a.account_type==="EXPENSE").reduce((sum,account)=>{
+  const unclosedProfit=accounts.filter(a=>a.account_type==="INCOME"||a.account_type==="EXPENSE").reduce((sum,account)=>{
     const linesForAccount=lines.filter(line=>line.account_id===account.id);
-    const debit=linesForAccount.filter(line=>{const e=entryMap.get(line.journal_entry_id);return !!e&&e.entry_date>=fiscalStart&&e.entry_date<=to;}).reduce((n,line)=>n+Number(line.debit_paise),0);
-    const credit=linesForAccount.filter(line=>{const e=entryMap.get(line.journal_entry_id);return !!e&&e.entry_date>=fiscalStart&&e.entry_date<=to;}).reduce((n,line)=>n+Number(line.credit_paise),0);
+    const selected=linesForAccount.filter(line=>{const e=entryMap.get(line.journal_entry_id);return !!e&&e.entry_date<=to;});
+    const debit=selected.reduce((n,line)=>n+Number(line.debit_paise),0);
+    const credit=selected.reduce((n,line)=>n+Number(line.credit_paise),0);
     const balance=account.account_type==="EXPENSE"?debit-credit:credit-debit;
     return sum+(account.account_type==="INCOME"?balance:-balance);
   },0);
-  const totalEquity=balanceEquity.reduce((n,x)=>n+x.balance,0)+currentFyProfit;
+  const totalEquity=balanceEquity.reduce((n,x)=>n+x.balance,0)+unclosedProfit;
   const balanceDifference=totalAssets-totalLiabilities-totalEquity;
 
   const loadParties=useCallback(async()=>{
@@ -172,7 +172,7 @@ export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER
       body=[...plIncome.map(x=>["Income",x.account.code+" · "+x.account.name,x.balance]),...plExpenses.map(x=>["Expense",x.account.code+" · "+x.account.name,x.balance]),["Net Profit / Loss","",netProfit]];
     }else if(tab==="BALANCE"){
       head=["Section","Account","Balance (paise)"];
-      body=[...balanceAssets.map(x=>["Asset",x.account.code+" · "+x.account.name,x.balance]),...balanceLiabilities.map(x=>["Liability",x.account.code+" · "+x.account.name,x.balance]),...balanceEquity.map(x=>["Equity",x.account.code+" · "+x.account.name,x.balance]),["Current financial year profit / loss","",currentFyProfit]];
+      body=[...balanceAssets.map(x=>["Asset",x.account.code+" · "+x.account.name,x.balance]),...balanceLiabilities.map(x=>["Liability",x.account.code+" · "+x.account.name,x.balance]),...balanceEquity.map(x=>["Equity",x.account.code+" · "+x.account.name,x.balance]),["Unclosed profit / loss (all periods)","",currentFyProfit]];
     }else if(tab==="TRIAL"){
       head=["Code","Account","Type","Debit (paise)","Credit (paise)"];
       body=trial.map(x=>[x.account.code,x.account.name,x.account.account_type,x.debit,x.credit]);
@@ -205,10 +205,10 @@ export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER
       <div className="ledger-statement-section"><h4>Expenses</h4>{plExpenses.map(x=><div className="ledger-statement-row" key={x.account.id}><span>{x.account.code} · {x.account.name}</span><strong>{fmt(x.balance)}</strong></div>)}<div className="ledger-statement-total"><span>Total Expenses</span><strong>{fmt(totalExpenses)}</strong></div></div>
       <div className={netProfit>=0?"ledger-balanced":"ledger-unbalanced"}>{netProfit>=0?"Net Profit: ":"Net Loss: "}{fmt(Math.abs(netProfit))}</div>
     </section>:tab==="BALANCE"?<section className="panel ledger-report">
-      <div className="ledger-report-title"><div><h3>Balance Sheet</h3><p>As at {to}</p></div><span>Financial year starts {fiscalStart}</span></div>
+      <div className="ledger-report-title"><div><h3>Balance Sheet</h3><p>As at {to}</p></div><span>Unclosed profit / loss carried into equity</span></div>
       <div className="ledger-statement-section"><h4>Assets</h4>{balanceAssets.map(x=><div className="ledger-statement-row" key={x.account.id}><span>{x.account.code} · {x.account.name}</span><strong>{fmt(x.balance)}</strong></div>)}<div className="ledger-statement-total"><span>Total Assets</span><strong>{fmt(totalAssets)}</strong></div></div>
       <div className="ledger-statement-section"><h4>Liabilities</h4>{balanceLiabilities.map(x=><div className="ledger-statement-row" key={x.account.id}><span>{x.account.code} · {x.account.name}</span><strong>{fmt(x.balance)}</strong></div>)}<div className="ledger-statement-total"><span>Total Liabilities</span><strong>{fmt(totalLiabilities)}</strong></div></div>
-      <div className="ledger-statement-section"><h4>Equity</h4>{balanceEquity.map(x=><div className="ledger-statement-row" key={x.account.id}><span>{x.account.code} · {x.account.name}</span><strong>{fmt(x.balance)}</strong></div>)}<div className="ledger-statement-row"><span>Current financial year profit / loss</span><strong>{fmt(currentFyProfit)}</strong></div><div className="ledger-statement-total"><span>Total Equity</span><strong>{fmt(totalEquity)}</strong></div></div>
+      <div className="ledger-statement-section"><h4>Equity</h4>{balanceEquity.map(x=><div className="ledger-statement-row" key={x.account.id}><span>{x.account.code} · {x.account.name}</span><strong>{fmt(x.balance)}</strong></div>)}<div className="ledger-statement-row"><span>Current financial year profit / loss</span><strong>{fmt(unclosedProfit)}</strong></div><div className="ledger-statement-total"><span>Total Equity</span><strong>{fmt(totalEquity)}</strong></div></div>
       <div className={Math.abs(balanceDifference)<1?"ledger-balanced":"ledger-unbalanced"}>{Math.abs(balanceDifference)<1?"Assets equal liabilities and equity":"Balance difference: "+fmt(Math.abs(balanceDifference))}</div>
     </section>:tab==="TRIAL"?<section className="panel ledger-report">
       <div className="ledger-report-title"><div><h3>Trial Balance</h3><p>As at: {to}</p></div><span>{trial.length} accounts</span></div>
