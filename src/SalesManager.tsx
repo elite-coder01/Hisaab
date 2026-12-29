@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, Cloud, CloudOff, FileText, Plus, Printer, RefreshCw, Save, Send, Trash2 } from "lucide-react";
 import { useActiveCompany } from "./AuthGate";
 import { supabase } from "./lib/supabase";
+import { deleteLocalDocumentDraft, listLocalDocumentDrafts, saveLocalDocumentDraft, type LocalDocumentDraft } from "./lib/localDrafts";
 
 type Customer = { id:string; name:string; phone:string; address:string; gstin?:string };
 type Product = { id:string; name:string; sku:string; unit_name:string; sale_price_paise:number; track_inventory:boolean };
@@ -40,6 +41,8 @@ export default function SalesManager(_props:Props) {
   const [sales,setSales]=useState<Sale[]>([]);
   const [items,setItems]=useState<SaleItem[]>([]);
   const [selected,setSelected]=useState<Sale|null>(null);
+  const [localDrafts,setLocalDrafts]=useState<LocalDocumentDraft[]>([]);
+  const [localDraftId,setLocalDraftId]=useState<string|null>(null);
   const [customerId,setCustomerId]=useState("");
   const [invoiceDate,setInvoiceDate]=useState(today());
   const [dueDate,setDueDate]=useState("");
@@ -82,10 +85,21 @@ export default function SalesManager(_props:Props) {
   useEffect(()=>{const on=()=>setOnline(true),off=()=>setOnline(false);window.addEventListener("online",on);window.addEventListener("offline",off);return()=>{window.removeEventListener("online",on);window.removeEventListener("offline",off);};},[]);
 
   function resetEditor() {
-    setSelected(null);setItems([]);setCustomerId("");setInvoiceDate(today());setDueDate("");
+    setSelected(null);setLocalDraftId(null);setItems([]);setCustomerId("");setInvoiceDate(today());setDueDate("");
     setTaxMode("NON_GST");setSupplyType("INTRA");setStateCode("");setPaymentMode("CREDIT");
     setPaymentMethod("CASH");setPaidAmount("0");setNotes("");setLines([newLine()]);
     setError("");setNotice("");setMode("editor");
+  }
+  async function openLocalDraft(draft:LocalDocumentDraft) {
+    try {
+      const data=JSON.parse(draft.payload_json) as {customerId:string;invoiceDate:string;dueDate:string;taxMode:string;supplyType:string;stateCode:string;paymentMode:string;paymentMethod:string;paidAmount:string;notes:string;lines:Line[]};
+      setSelected(null);setLocalDraftId(draft.id);setItems([]);
+      setCustomerId(data.customerId);setInvoiceDate(data.invoiceDate);setDueDate(data.dueDate);
+      setTaxMode(data.taxMode);setSupplyType(data.supplyType);setStateCode(data.stateCode);
+      setPaymentMode(data.paymentMode);setPaymentMethod(data.paymentMethod);setPaidAmount(data.paidAmount);
+      setNotes(data.notes);setLines(data.lines);setError("");setNotice("Local-only draft. Save it while online to create a cloud draft.");
+      setMode("editor");
+    } catch { setError("This local draft is damaged and cannot be opened."); }
   }
   async function openSale(sale:Sale) {
     setSelected(sale);setError("");setNotice("");
@@ -123,8 +137,17 @@ export default function SalesManager(_props:Props) {
         unit_price_paise:Math.round(Number(l.unit_price)*100),discount_paise:Math.round(Number(l.discount)*100),
         tax_rate_bps:taxMode==="GST"?Number(l.tax_rate):0,hsn_code:l.hsn_code,
       }));
+      if(!navigator.onLine) {
+        if(post) throw new Error("Posting requires an internet connection. Save the invoice as a local draft first.");
+        const id=localDraftId??crypto.randomUUID();
+        await saveLocalDocumentDraft(company.companyId,"SALE",id,{customerId,invoiceDate,dueDate,taxMode,supplyType,stateCode,paymentMode,paymentMethod,paidAmount,notes,lines});
+        setLocalDraftId(id);
+        setNotice("Saved on this device only. It will remain here until you save it to the cloud.");
+        await load();
+        return;
+      }
       const saved=await supabase.rpc("save_sale_draft",{
-        p_company_id:company.companyId,p_sale_id:selected?.id??null,p_customer_id:customerId,
+        p_company_id:company.companyId,p_sale_id:selected?.id??localDraftId??null,p_customer_id:customerId,
         p_invoice_date:invoiceDate,p_due_date:dueDate||null,p_tax_mode:taxMode,p_supply_type:supplyType,
         p_place_of_supply_state_code:stateCode,p_payment_mode:paymentMode,p_payment_method:paymentMethod,
         p_paid_paise:paid,p_notes:notes,p_lines:payload,
@@ -158,6 +181,7 @@ export default function SalesManager(_props:Props) {
     {mode==="list"?<>
       <div className="sales-heading"><div><div className="eyebrow">REVENUE & CUSTOMER BILLING</div><h2>Sales Invoices</h2><p>Create, manage and post customer invoices.</p></div><button className="primary-button" onClick={resetEditor}><Plus size={16}/> New invoice</button></div>
       <div className="sales-status"><span className={online?"online":"offline"}>{online?<Cloud size={15}/>:<CloudOff size={15}/>} {online?"Cloud connected":"Offline"}</span><span>{sales.length} recent invoices</span><button className="secondary-button" onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button></div>
+      {localDrafts.length>0&&<section className="panel local-drafts-panel"><div className="local-drafts-heading"><strong>Saved on this device</strong><span>{localDrafts.length} local draft{localDrafts.length===1?"":"s"}</span></div>{localDrafts.map(d=><button type="button" className="local-draft-row" key={d.id} onClick={()=>void openLocalDraft(d)}><span><strong>Local invoice draft</strong><small>Updated {new Date(d.updated_at).toLocaleString("en-IN")}</small></span><span className="local-only-badge">LOCAL ONLY</span></button>)}</section>}
       {(error||notice)&&<div className={`party-feedback ${error?"party-error":"party-notice"}`}>{error||notice}</div>}
       <section className="panel sales-list-panel">{loading?<div className="party-empty"><RefreshCw className="spin"/>Loading invoices…</div>:sales.length===0?<div className="party-empty"><FileText size={24}/><strong>No sales invoices yet</strong><span>Create the first invoice to start recording sales.</span><button className="primary-button" onClick={resetEditor}><Plus size={15}/> New invoice</button></div>:
         <div className="party-table-scroll"><table className="party-table"><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Status</th><th>Total</th><th>Due</th></tr></thead><tbody>{sales.map(s=><tr key={s.id} className="sales-click-row" onClick={()=>void openSale(s)}><td><strong>{s.invoice_number}</strong></td><td>{s.invoice_date}</td><td>{customers.find(c=>c.id===s.customer_id)?.name??"Customer"}</td><td><span className={`sales-badge ${s.status.toLowerCase()}`}>{s.status}</span></td><td className="party-money">{rupees(s.total_paise)}</td><td className="party-money">{rupees(s.total_paise-s.paid_paise)}</td></tr>)}</tbody></table></div>}
@@ -205,7 +229,7 @@ export default function SalesManager(_props:Props) {
               <div className="sales-immutable-note"><CheckCircle2 size={16}/> Posted invoices are locked. Corrections require a reversal.</div>
             </>:<>
               <button className="secondary-button" disabled={saving} onClick={()=>void saveDraft(false)}><Save size={16}/> {saving?"Saving…":"Save draft"}</button>
-              <button className="primary-button" disabled={saving} onClick={()=>void saveDraft(true)}><Send size={16}/> {saving?"Processing…":"Post invoice"}</button>
+              <button className="primary-button" disabled={saving||!online||!!localDraftId} onClick={()=>void saveDraft(true)}><Send size={16}/> {saving?"Processing…":"Post invoice"}</button>
               <div className="sales-immutable-note">Posting assigns the final invoice number, validates stock, records payment and creates balanced journal entries.</div>
             </>}
           </section>
