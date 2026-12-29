@@ -1,19 +1,39 @@
 # HISAAB Android
-Native Android accounting and inventory app foundation.
+
+Native offline-first accounting and inventory application.
+
+## Architecture
+- Kotlin + Jetpack Compose, Material 3
+- MVVM with lifecycle-aware ViewModel state
+- Room / SQLite local database
+- Repository layer with transactional stock updates
+- Integer paise for all currency values
+- WorkManager-backed optional update checks from GitHub Releases
+
+## Currently implemented
+- Dashboard backed by local transaction data (no sample balances)
+- Parties: create, list and delete
+- Products: create, list and delete, opening stock, sale/purchase rates and low-stock indicator
+- Sales and purchase entry with one product line, quantity, rate, paid amount and party
+- Sale stock validation and automatic stock movement
+- Purchase stock increase
+- Expenses and customer/supplier payment entries
+- Transaction history and cancellation with stock reversal
+- Operational totals and party ledger overview
+- Settings with automatic update toggle and manual update check
+- Transparent status/navigation bars and animated screen transitions
+
+## Important limitations
+This is an actively developed first usable data layer, not yet a complete accounting suite. Multi-line GST invoices, invoice PDF/print/share, payment allocation across invoices, formal double-entry journal, opening/closing stock period accounting, accurate P&L and balance sheet, bank reconciliation, backup/restore, search/filter/date ranges and edit workflows remain to be implemented and tested. Reports currently show operational totals and must not be treated as statutory financial statements.
 
 ## Build verification
-Pushes to `preview-ui` run GitHub Actions and upload a debug APK artifact. Debug APKs are for testing only and are not eligible for reliable in-place production updates.
+Pushes to `preview-ui` trigger GitHub Actions to build and upload a debug APK artifact. Debug builds are for testing only.
 
-## Automatic updates
-The app checks the latest GitHub Release when opened and through a 12-hour WorkManager task while enabled. It downloads the APK asset from:
-`https://github.com/elite-coder01/Hisaab/releases/latest`
-The user must approve Android's package installation prompt. Automatic update is available under **More → Settings → Automatic updates**.
-
-## Required before production releases
-Configure a stable Android signing key in GitHub Actions secrets:
+## Production update releases
+The signed release workflow publishes an APK asset when a `v*` tag is pushed. It requires these repository Actions secrets:
 - `ANDROID_KEYSTORE_BASE64`
 - `ANDROID_KEYSTORE_PASSWORD`
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-Every production APK must use the same signing key and have a higher versionCode. Do not publish an unsigned or debug-signed APK as an update for production installs.
+All production APKs must use the same signing key and a strictly higher versionCode. Android still requires user approval to install downloaded updates.
