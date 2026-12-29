@@ -109,7 +109,15 @@ export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER
   const balanceEquity=reportRows.filter(x=>x.account.account_type==="EQUITY");
   const totalAssets=balanceAssets.reduce((n,x)=>n+x.balance,0);
   const totalLiabilities=balanceLiabilities.reduce((n,x)=>n+x.balance,0);
-  const totalEquity=balanceEquity.reduce((n,x)=>n+x.balance,0)+netProfit;
+  const fiscalStart=Number(to.slice(5,7))>=4?to.slice(0,4)+"-04-01":String(Number(to.slice(0,4))-1)+"-04-01";
+  const currentFyProfit=accounts.filter(a=>a.account_type==="INCOME"||a.account_type==="EXPENSE").reduce((sum,account)=>{
+    const linesForAccount=lines.filter(line=>line.account_id===account.id);
+    const debit=linesForAccount.filter(line=>{const e=entryMap.get(line.journal_entry_id);return !!e&&e.entry_date>=fiscalStart&&e.entry_date<=to;}).reduce((n,line)=>n+Number(line.debit_paise),0);
+    const credit=linesForAccount.filter(line=>{const e=entryMap.get(line.journal_entry_id);return !!e&&e.entry_date>=fiscalStart&&e.entry_date<=to;}).reduce((n,line)=>n+Number(line.credit_paise),0);
+    const balance=account.account_type==="EXPENSE"?debit-credit:credit-debit;
+    return sum+(account.account_type==="INCOME"?balance:-balance);
+  },0);
+  const totalEquity=balanceEquity.reduce((n,x)=>n+x.balance,0)+currentFyProfit;
   const balanceDifference=totalAssets-totalLiabilities-totalEquity;
 
   const loadParties=useCallback(async()=>{
