@@ -12,7 +12,7 @@ type Sale = {
   notes:string; tax_mode:string; supply_type:string; place_of_supply_state_code:string; payment_mode:string; payment_method:string; paid_paise:number;
 };
 type Line = { key:string; product_id:string; description:string; quantity:string; unit_price:string; discount:string; tax_rate:string; hsn_code:string };
-type SaleItem = { id:string; product_id:string|null; description:string; quantity:number; unit_price_paise:number; discount_paise:number; tax_paise:number; line_total_paise:number; tax_rate_bps:number; tax_type:string };
+type SaleItem = { id:string; product_id:string|null; description:string; quantity:number; unit_price_paise:number; discount_paise:number; tax_paise:number; line_total_paise:number; tax_rate_bps:number; tax_type:string; hsn_code:string };
 type Props = Record<string,never>;
 
 const money = new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
@@ -90,7 +90,7 @@ export default function SalesManager(_props:Props) {
   async function openSale(sale:Sale) {
     setSelected(sale);setError("");setNotice("");
     if(!supabase||!company?.companyId)return;
-    const r=await supabase.from("sale_items").select("id,product_id,description,quantity,unit_price_paise,discount_paise,tax_paise,line_total_paise,tax_rate_bps,tax_type").eq("company_id",company.companyId).eq("sale_id",sale.id);
+    const r=await supabase.from("sale_items").select("id,product_id,description,quantity,unit_price_paise,discount_paise,tax_paise,line_total_paise,tax_rate_bps,tax_type,hsn_code").eq("company_id",company.companyId).eq("sale_id",sale.id);
     if(r.error){setError(r.error.message);return;}
     setItems((r.data??[]) as SaleItem[]);
     setMode(sale.status==="DRAFT"?"editor":"view");
@@ -214,7 +214,7 @@ export default function SalesManager(_props:Props) {
       {mode==="view"&&selected?.status==="POSTED"&&<section className="panel sales-print-document">
         <div className="sales-print-head"><div><h2>{business.legal_name||company?.companyName||"Business"}</h2><span>{business.address}</span><span>{business.phone}{business.email?" · "+business.email:""}</span>{selected.tax_mode==="GST"&&<span>GSTIN: {business.gstin}</span>}<span>Sales Invoice · {selected.tax_mode==="GST"?"Tax Invoice":"Non-GST Invoice"}</span></div><strong>{selected.invoice_number}</strong></div>
         <div className="sales-print-meta"><div><b>Bill to</b><br/>{selectedCustomer?.name??"Customer"}<br/>{selectedCustomer?.address??""}</div><div><b>Invoice date</b><br/>{selected.invoice_date}<br/><b>Due date</b><br/>{selected.due_date??"—"}{selected.tax_mode==="GST"&&<><br/><b>Place of supply</b><br/>{selected.place_of_supply_state_code} · {selected.supply_type==="INTER"?"IGST":"CGST + SGST"}</>}</div></div>
-        <table className="sales-print-table"><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Discount</th><th>Tax</th><th>Total</th></tr></thead><tbody>{items.map(it=><tr key={it.id}><td>{it.description}</td><td>{it.quantity}</td><td>{rupees(it.unit_price_paise)}</td><td>{rupees(it.discount_paise)}</td><td>{rupees(it.tax_paise)}{it.tax_type!=="NONE"?" · "+it.tax_type:""}</td><td>{rupees(it.line_total_paise)}</td></tr>)}</tbody></table>
+        <table className="sales-print-table"><thead><tr><th>Item</th><th>HSN</th><th>Qty</th><th>Rate</th><th>Discount</th><th>Tax</th><th>Total</th></tr></thead><tbody>{items.map(it=><tr key={it.id}><td>{it.description}</td><td>{it.hsn_code||"—"}</td><td>{it.quantity}</td><td>{rupees(it.unit_price_paise)}</td><td>{rupees(it.discount_paise)}</td><td>{rupees(it.tax_paise)}{it.tax_type!=="NONE"?" · "+it.tax_type:""}</td><td>{rupees(it.line_total_paise)}</td></tr>)}</tbody></table>
         <div className="sales-print-total"><div>Subtotal: {rupees(selected.subtotal_paise)}</div><div>Discount: {rupees(selected.discount_paise)}</div><div>Tax: {rupees(selected.tax_paise)}</div><strong>Total: {rupees(selected.total_paise)}</strong><div>Paid: {rupees(selected.paid_paise)}</div><div>Balance: {rupees(selected.total_paise-selected.paid_paise)}</div></div>
         <p className="sales-print-notes">{selected.notes}</p>
       </section>}
