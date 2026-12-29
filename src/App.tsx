@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import AndroidUpdateChecker from "./AndroidUpdateChecker";
 import {
   Activity, ArrowDownLeft, ArrowUpRight, Archive, Banknote, Bell, Boxes,
   ChevronDown, CircleHelp, Cloud, CreditCard, FileBarChart,
@@ -99,7 +100,7 @@ function App() {
     <main className="main-panel">
       <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Open menu" onClick={()=>setSidebarOpen(true)}><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span> <strong>{active}</strong></div></div><div className="topbar-actions"><div className="search-box"><Search size={17}/><input aria-label="Search" placeholder="Search anything..."/></div><button className="icon-button notification-button" aria-label="Notifications"><Bell size={18}/><i/></button><div className="topbar-avatar">U</div></div></header>
       <div className="page-content">
-        {active==="Settings" ? <><section className="welcome-row"><div><div className="eyebrow">PREFERENCES</div><h1>Settings</h1><p>Local-first operation and optional cloud connection.</p></div></section><CloudSettings/></>
+        {active==="Settings" ? <><section className="welcome-row"><div><div className="eyebrow">PREFERENCES</div><h1>Settings</h1><p>Local-first operation and optional cloud connection.</p></div></section><CloudSettings/><AndroidUpdateChecker/></>
         : active==="Customers"||active==="Suppliers" ? <PartyManager kind={active==="Customers"?"customers":"suppliers"}/>
         : active==="Inventory" ? <ProductsInventoryManager/> : active==="Sales" ? <SalesManager/> : active==="Purchase" ? <PurchaseManager/> : active==="Payments" ? <PaymentManager/> : active==="Expenses" ? <ExpenseManager/> : active==="GST Reports" ? <GstReports/> : active==="Year Closing" ? <YearEndManager/> : active==="Backup & Restore" ? <BackupRestoreManager/> : active==="Reports" ? <LedgerManager initialTab="PL"/> : active==="Ledger" ? <LedgerManager/> : active==="Bank & Cash" ? <LedgerManager initialTab="CASH"/> : <>
           <section className="welcome-row"><div><div className="eyebrow">BUSINESS OVERVIEW</div><h1>{active==="Dashboard"?"Dashboard":active}</h1><p>Keep your business finances clear and in control.</p></div><button className="primary-button" onClick={()=>setActive("Sales")}><Plus size={17}/> New transaction</button></section>
