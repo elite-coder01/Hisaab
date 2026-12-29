@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, Download, RefreshCw, FileSpreadsheet } from "lucide-react";
+import { Download, RefreshCw, FileSpreadsheet } from "lucide-react";
 import { useActiveCompany } from "./AuthGate";
 import { supabase } from "./lib/supabase";
 
@@ -23,14 +23,15 @@ export default function GstReports(){
   const [error,setError]=useState("");
 
   const load=useCallback(async()=>{
-    if(!company?.companyId||!supabase)return;
+    const db=supabase;const companyId=company?.companyId;
+    if(!companyId||!db)return;
     setLoading(true);setError("");
     try{
       async function fetchHeaders(table:"sales"|"purchases"){
         const result:any[]=[];
         for(let offset=0;;offset+=1000){
           const q=table==="sales"
-            ?await supabase!.from("sales").select("id,invoice_number,invoice_date,tax_mode,supply_type,place_of_supply_state_code").eq("company_id",company.companyId).eq("status","POSTED").eq("tax_mode","GST").gte("invoice_date",from).lte("invoice_date",to).order("invoice_date").range(offset,offset+999)
+            ?await db.from("sales").select("id,invoice_number,invoice_date,tax_mode,supply_type,place_of_supply_state_code").eq("company_id",companyId).eq("status","POSTED").eq("tax_mode","GST").gte("invoice_date",from).lte("invoice_date",to).order("invoice_date").range(offset,offset+999)
             :await supabase!.from("purchases").select("id,bill_number,bill_date,tax_mode,supply_type,place_of_supply_state_code").eq("company_id",company.companyId).eq("status","POSTED").eq("tax_mode","GST").gte("bill_date",from).lte("bill_date",to).order("bill_date").range(offset,offset+999);
           if(q.error)throw q.error;
           result.push(...(q.data??[]));
@@ -39,8 +40,8 @@ export default function GstReports(){
         return result;
       }
       const [s,p]=await Promise.all([fetchHeaders("sales"),fetchHeaders("purchases")]);
-      const sh=(s.data??[]).map((x:any)=>({id:x.id,number:x.invoice_number,date:x.invoice_date,tax_mode:x.tax_mode,supply_type:x.supply_type,place_of_supply_state_code:x.place_of_supply_state_code})) as Header[];
-      const ph=(p.data??[]).map((x:any)=>({id:x.id,number:x.bill_number,date:x.bill_date,tax_mode:x.tax_mode,supply_type:x.supply_type,place_of_supply_state_code:x.place_of_supply_state_code})) as Header[];
+      const sh=s.map((x:any)=>({id:x.id,number:x.invoice_number,date:x.invoice_date,tax_mode:x.tax_mode,supply_type:x.supply_type,place_of_supply_state_code:x.place_of_supply_state_code})) as Header[];
+      const ph=p.map((x:any)=>({id:x.id,number:x.bill_number,date:x.bill_date,tax_mode:x.tax_mode,supply_type:x.supply_type,place_of_supply_state_code:x.place_of_supply_state_code})) as Header[];
       async function fetchLines(table:"sale_items"|"purchase_items",ids:string[]){
         const result:TaxLine[]=[];
         for(let i=0;i<ids.length;i+=100){
