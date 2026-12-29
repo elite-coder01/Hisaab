@@ -151,14 +151,14 @@ export default function BackupRestoreManager() {
     setWorking("backup"); setError(""); setNotice("");
     try {
       const db = await getLocalDatabase();
-      const [cachedEntities, syncOutbox, syncCursors, localMeta, localSettings] = await Promise.all([
+      const [cachedEntities, syncOutbox, syncCursors, localMeta, localSettings, localDocumentDrafts] = await Promise.all([
         db.select<LocalRow[]>("SELECT * FROM cached_entities WHERE company_id=? ORDER BY entity_type,entity_id", [company.companyId]),
         db.select<LocalRow[]>("SELECT * FROM sync_outbox WHERE company_id=? ORDER BY created_at", [company.companyId]),
         db.select<LocalRow[]>("SELECT * FROM sync_cursors WHERE company_id=?", [company.companyId]),
         db.select<LocalRow[]>("SELECT key,value,updated_at FROM local_meta WHERE key='default_warehouse_id'"),
         db.select<LocalRow[]>("SELECT key,value,updated_at FROM local_settings"),
       ]);
-      const snapshot: Snapshot = { format: FORMAT, version: BACKUP_VERSION, createdAt: new Date().toISOString(), companyId: company.companyId, cachedEntities, syncOutbox, syncCursors, localMeta, localSettings };
+      const snapshot: Snapshot = { format: FORMAT, version: BACKUP_VERSION, createdAt: new Date().toISOString(), companyId: company.companyId, cachedEntities, syncOutbox, syncCursors, localMeta, localSettings, localDocumentDrafts };
       const envelope = await encryptSnapshot(snapshot, backupPassword);
       const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -258,6 +258,20 @@ export default function BackupRestoreManager() {
           await db.execute("INSERT OR IGNORE INTO local_meta(key,value,updated_at) VALUES(?,?,?)", [row.key,row.value,typeof row.updated_at==="string"?row.updated_at:new Date().toISOString()]);
         }
       }
+      for (const row of snapshot.localDocumentDrafts) {
+        if (textField(row, "company_id") !== company.companyId) throw new Error("Backup contains a local document draft outside the selected business.");
+        const docType = textField(row, "doc_type");
+        if (docType !== "SALE" && docType !== "PURCHASE") throw new Error("Backup contains an unsupported local document type.");
+        const draftId = textField(row, "id");
+        const payloadJson = textField(row, "payload_json");
+        const payload: unknown = JSON.parse(payloadJson);
+        if (!isRecord(payload)) throw new Error("A local document draft is invalid.");
+        await db.execute(
+          "INSERT INTO local_document_drafts(id,company_id,doc_type,payload_json,created_at,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET payload_json=excluded.payload_json,updated_at=excluded.updated_at WHERE local_document_drafts.company_id=excluded.company_id AND local_document_drafts.doc_type=excluded.doc_type",
+          [draftId, company.companyId, docType, payloadJson, textField(row, "created_at"), textField(row, "updated_at")],
+        );
+      }
+
       for (const row of snapshot.localSettings) {
         if (typeof row.key !== "string" || typeof row.value !== "string") throw new Error("Backup contains invalid local settings.");
         await db.execute("INSERT OR IGNORE INTO local_settings(key,value,updated_at) VALUES(?,?,?)", [row.key,row.value,typeof row.updated_at==="string"?row.updated_at:new Date().toISOString()]);
