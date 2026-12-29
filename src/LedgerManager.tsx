@@ -172,7 +172,7 @@ export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER
       body=[...plIncome.map(x=>["Income",x.account.code+" · "+x.account.name,x.balance]),...plExpenses.map(x=>["Expense",x.account.code+" · "+x.account.name,x.balance]),["Net Profit / Loss","",netProfit]];
     }else if(tab==="BALANCE"){
       head=["Section","Account","Balance (paise)"];
-      body=[...balanceAssets.map(x=>["Asset",x.account.code+" · "+x.account.name,x.balance]),...balanceLiabilities.map(x=>["Liability",x.account.code+" · "+x.account.name,x.balance]),...balanceEquity.map(x=>["Equity",x.account.code+" · "+x.account.name,x.balance]),["Unclosed profit / loss (all periods)","",currentFyProfit]];
+      body=[...balanceAssets.map(x=>["Asset",x.account.code+" · "+x.account.name,x.balance]),...balanceLiabilities.map(x=>["Liability",x.account.code+" · "+x.account.name,x.balance]),...balanceEquity.map(x=>["Equity",x.account.code+" · "+x.account.name,x.balance]),["Unclosed profit / loss (all periods)","",unclosedProfit]];
     }else if(tab==="TRIAL"){
       head=["Code","Account","Type","Debit (paise)","Credit (paise)"];
       body=trial.map(x=>[x.account.code,x.account.name,x.account.account_type,x.debit,x.credit]);
