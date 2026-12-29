@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22.13.1"
-      - run: npm install --ignore-scripts
+      - run: npm install --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run build
 
@@ -31,5 +31,5 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.94.0"
-      - run: npm install
+      - run: npm install --no-audit --no-fund
       - run: npm run tauri -- build
