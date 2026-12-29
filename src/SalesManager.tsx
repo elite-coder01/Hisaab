@@ -5,6 +5,7 @@ import { supabase } from "./lib/supabase";
 
 type Customer = { id:string; name:string; phone:string; address:string; gstin?:string };
 type Product = { id:string; name:string; sku:string; unit_name:string; sale_price_paise:number; track_inventory:boolean };
+type CompanyInfo = { legal_name:string; phone:string; email:string; address:string; gstin:string };
 type Sale = {
   id:string; invoice_number:string; customer_id:string|null; invoice_date:string; due_date:string|null;
   status:string; subtotal_paise:number; discount_paise:number; tax_paise:number; total_paise:number;
@@ -33,7 +34,8 @@ function totals(lines:Line[],taxMode:string) {
 
 export default function SalesManager(_props:Props) {
   const company=useActiveCompany();
-  const [customers,setCustomers]=useState<Customer[]>([]);\n  const [business,setBusiness]=useState<CompanyInfo>({legal_name:"",phone:"",email:"",address:"",gstin:""});
+  const [customers,setCustomers]=useState<Customer[]>([]);
+  const [business,setBusiness]=useState<CompanyInfo>({legal_name:"",phone:"",email:"",address:"",gstin:""});
   const [products,setProducts]=useState<Product[]>([]);
   const [sales,setSales]=useState<Sale[]>([]);
   const [items,setItems]=useState<SaleItem[]>([]);
@@ -70,7 +72,9 @@ export default function SalesManager(_props:Props) {
       supabase.from("products").select("id,name,sku,unit_name,sale_price_paise,track_inventory").eq("company_id",company.companyId).is("deleted_at",null).order("name"),
       supabase.from("sales").select("id,invoice_number,customer_id,invoice_date,due_date,status,subtotal_paise,discount_paise,tax_paise,total_paise,notes,tax_mode,supply_type,place_of_supply_state_code,payment_mode,payment_method,paid_paise").eq("company_id",company.companyId).order("created_at",{ascending:false}).limit(100),
     ]);
-    if(c.error)throw c.error;if(p.error)throw p.error;if(s.error)throw s.error;
+    const settings=await supabase.from("company_settings").select("legal_name,phone,email,address,gstin").eq("company_id",company.companyId).maybeSingle();
+    if(c.error)throw c.error;if(p.error)throw p.error;if(s.error)throw s.error;if(settings.error)throw settings.error;
+    setBusiness(settings.data??{legal_name:company.companyName,phone:"",email:"",address:"",gstin:""});
     setCustomers(c.data??[]);setProducts(p.data??[]);setSales((s.data??[]) as Sale[]);
   },[company?.companyId]);
 
@@ -176,6 +180,7 @@ export default function SalesManager(_props:Props) {
             <div className="sales-line-top"><strong>Item {index+1}</strong>{selected?.status!=="POSTED"&&<button className="sales-remove-line" onClick={()=>setLines(prev=>prev.filter(l=>l.key!==line.key))} aria-label="Remove item"><Trash2 size={15}/></button>}</div>
             <label>Product<select disabled={selected?.status==="POSTED"} value={line.product_id} onChange={e=>chooseProduct(line.key,e.target.value)}><option value="">Custom line / select product</option>{products.map(p=><option key={p.id} value={p.id}>{p.name} · {p.sku}</option>)}</select></label>
             <label>Description<input disabled={selected?.status==="POSTED"} value={line.description} onChange={e=>updateLine(line.key,{description:e.target.value})} placeholder="Item description"/></label>
+            <label>HSN / SAC<input disabled={selected?.status==="POSTED"} maxLength={8} value={line.hsn_code} onChange={e=>updateLine(line.key,{hsn_code:e.target.value.replace(/[^0-9]/g,"").slice(0,8)})} placeholder="Optional code"/></label>
             <div className="sales-line-fields">
               <label>Qty<input disabled={selected?.status==="POSTED"} type="number" min="0.001" step="0.001" value={line.quantity} onChange={e=>updateLine(line.key,{quantity:e.target.value})}/></label>
               <label>Rate (₹)<input disabled={selected?.status==="POSTED"} type="number" min="0" step="0.01" value={line.unit_price} onChange={e=>updateLine(line.key,{unit_price:e.target.value})}/></label>
