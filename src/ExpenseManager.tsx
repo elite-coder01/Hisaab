@@ -72,6 +72,7 @@ export default function ExpenseManager(){
   },[company?.companyId,load]);
 
   useEffect(()=>{const on=()=>{setOnline(true);void syncLocalDrafts();},off=()=>setOnline(false);window.addEventListener("online",on);window.addEventListener("offline",off);return()=>{window.removeEventListener("online",on);window.removeEventListener("offline",off);};},[syncLocalDrafts]);
+  useEffect(()=>{if(online)void syncLocalDrafts();},[online,syncLocalDrafts]);
 
   const currentMonth= today().slice(0,7);
   const posted=expenses.filter(e=>e.status==="POSTED");
