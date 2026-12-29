@@ -157,7 +157,7 @@ export default function ExpenseManager(){
         </label>
         <label>Notes<textarea rows={3} maxLength={2000} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Optional bill number or additional details"/></label>
         <div className="expense-form-actions">
-          <button className="primary-button" disabled={saving||!online||loading||!expenseAccounts.length||!cashAccounts.length} onClick={()=>void saveDraft()}><Save size={15}/>{saving?"Saving…":"Save draft"}</button>
+          <button className="primary-button" disabled={saving||loading||!expenseAccounts.length||!cashAccounts.length} onClick={()=>void saveDraft()}><Save size={15}/>{saving?"Saving…":"Save draft"}</button>
           {editingId&&<button className="secondary-button" onClick={resetForm}>Cancel</button>}
         </div>
         {(!expenseAccounts.length||!cashAccounts.length)&&!loading&&<p className="expense-hint">No active expense or Cash/Bank accounts are configured for this business. Add the required accounts before recording expenses.</p>}
