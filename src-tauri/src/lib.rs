@@ -21,6 +21,12 @@ pub fn run() {
             sql: include_str!("../migrations/003_local_document_drafts.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 4,
+            description: "expand_local_document_draft_types",
+            sql: include_str!("../migrations/004_expand_local_document_draft_types.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()
