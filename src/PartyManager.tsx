@@ -231,7 +231,7 @@ export default function PartyManager({ kind }: Props) {
       [company.companyId],
     );
     const pendingIds = new Set(pending.map((row) => row.entity_id));
-    const response = await supabase.from(kind).select(fields).eq("company_id", company.companyId).is("deleted_at", null).order("name");
+    const response = await supabase.from(kind).select(fields).eq("company_id", company.companyId).order("name");
     if (response.error) throw response.error;
     for (const row of (response.data ?? []) as Party[]) {
       if (!pendingIds.has(row.id)) {
@@ -259,7 +259,7 @@ export default function PartyManager({ kind }: Props) {
     const handleOffline = () => setOnline(false);
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-    const timer = window.setInterval(() => { if (navigator.onLine) void syncPending(); }, 30000);
+    const timer = window.setInterval(() => { if (navigator.onLine) { void syncPending(); void refreshFromCloud(); } }, 30000);
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
