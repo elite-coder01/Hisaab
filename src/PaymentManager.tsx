@@ -118,7 +118,7 @@ export default function PaymentManager(){
         </div>
         <label>Notes<textarea rows={2} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Optional notes"/></label>
         <button className="primary-button payment-submit" disabled={saving||loading||!online} onClick={()=>void submit()}><Send size={16}/>{saving?"Posting…":type==="RECEIPT"?"Post receipt":"Post supplier payment"}</button>
-        <p className="payment-hint">Posting creates an immutable payment record, allocates it to the invoice and creates balanced ledger entries. Posted records are corrected through reversal, not editing.</p>
+        <p className="payment-hint">Posting creates an immutable payment record, allocates it to the invoice and creates balanced ledger entries. Posted payments are locked; a dedicated reversal workflow is planned separately.</p>
       </section>
       <section className="panel payment-history">
         <div className="payment-history-heading"><div><div className="eyebrow">TRANSACTION REGISTER</div><h3>Recent payments</h3></div><button className="secondary-button" onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button></div>
