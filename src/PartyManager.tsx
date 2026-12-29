@@ -329,10 +329,10 @@ export default function PartyManager({ kind }: Props) {
 
   async function saveParty(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!company?.companyId || !supabase) return;
-    const session = await supabase.auth.getSession();
-    const userId = session.data.session?.user.id;
-    if (!userId) { setError("Please sign in again before saving."); return; }
+    if (!company?.companyId) return;
+    const session = supabase ? await supabase.auth.getSession() : null;
+    // Local-only workspaces do not require an authenticated cloud user.
+    const userId = session?.data.session?.user.id ?? "";
     const balance = Number(form.openingBalance || 0);
     if (!Number.isFinite(balance) || Math.abs(balance) > 999999999) { setError("Enter a valid opening balance."); return; }
     setSaving(true);
@@ -372,7 +372,7 @@ export default function PartyManager({ kind }: Props) {
       await queueParty(db, party, baseVersion);
       await loadLocal();
       setFormOpen(false);
-      setNotice(navigator.onLine ? "Saved locally. Automatic cloud sync started." : "Saved offline. It will sync automatically when internet returns.");
+      setNotice(supabase && navigator.onLine ? "Saved locally. Automatic cloud sync started." : "Saved on this device. It will sync after cloud is connected and internet returns.");
       if (navigator.onLine) void syncPending();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save this record.");
@@ -383,9 +383,9 @@ export default function PartyManager({ kind }: Props) {
 
   async function archiveParty(party: Party) {
     if (!confirm(`Archive ${party.name}? This hides it from the active list but keeps its history.`)) return;
-    const session = await supabase?.auth.getSession();
-    const userId = session?.data.session?.user.id;
-    if (!userId || !company?.companyId) return;
+    if (!company?.companyId) return;
+    const session = supabase ? await supabase.auth.getSession() : null;
+    const userId = session?.data.session?.user.id ?? "";
     try {
       const db = await getLocalDatabase();
       const cached = await db.select<CachedRow[]>(
