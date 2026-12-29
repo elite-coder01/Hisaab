@@ -76,6 +76,32 @@ jobs:
       - name: Initialize Android project
         run: npx tauri android init --ci
 
+      - name: Configure transparent Android status bar
+        shell: bash
+        run: |
+          set -euo pipefail
+          activity="$(find src-tauri/gen/android/app/src/main/java -name MainActivity.kt -print -quit)"
+          test -n "$activity" || { echo "Tauri Android MainActivity.kt was not generated"; exit 1; }
+          package_name="$(sed -n 's/^package[[:space:]]\+//p' "$activity" | head -n 1)"
+          test -n "$package_name" || { echo "Could not detect Android package name"; exit 1; }
+          cat > "$activity" <<EOF
+          package $package_name
+
+          import android.graphics.Color
+          import android.os.Bundle
+          import android.view.View
+          import app.tauri.TauriActivity
+
+          class MainActivity : TauriActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  window.statusBarColor = Color.TRANSPARENT
+                  window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+              }
+          }
+          EOF
+          echo "Transparent status bar and dark system icons configured in $activity"
+
       - name: Build Android debug APK
         run: npx tauri android build --debug --apk --target aarch64 --ci
 
