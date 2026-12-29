@@ -33,7 +33,7 @@ export default function ExpenseManager(){
   const load=useCallback(async()=>{
     if(!company?.companyId||!supabase)return;
     const [accounts,cash,rows]=await Promise.all([
-      supabase.from("accounts").select("id,code,name,account_type").eq("company_id",company.companyId).eq("account_type","EXPENSE").eq("is_active",true).order("code"),
+      supabase.from("accounts").select("id,code,name,account_type").eq("company_id",company.companyId).eq("account_type","EXPENSE").eq("is_active",true).not("code","in","(5000,5200)").order("code"),
       supabase.from("accounts").select("id,code,name,account_type").eq("company_id",company.companyId).in("code",["1000","1010"]).eq("is_active",true).order("code"),
       supabase.from("expenses").select("id,document_number,expense_date,expense_account_id,paid_from_account_id,amount_paise,description,notes,status,created_by").eq("company_id",company.companyId).order("expense_date",{ascending:false}).limit(200),
     ]);
