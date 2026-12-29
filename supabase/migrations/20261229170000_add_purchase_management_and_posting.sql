@@ -14,15 +14,28 @@ ALTER TABLE public.purchase_items
   ADD COLUMN IF NOT EXISTS tax_type text NOT NULL DEFAULT 'NONE',
   ADD COLUMN IF NOT EXISTS hsn_code text NOT NULL DEFAULT '';
 
-ALTER TABLE public.purchases
-  ADD CONSTRAINT purchases_tax_mode_check CHECK (tax_mode IN ('GST','NON_GST')),
-  ADD CONSTRAINT purchases_supply_type_check CHECK (supply_type IN ('INTRA','INTER')),
-  ADD CONSTRAINT purchases_payment_mode_check CHECK (payment_mode IN ('CASH','CREDIT','PARTIAL')),
-  ADD CONSTRAINT purchases_payment_method_check CHECK (payment_method IN ('CASH','UPI','BANK','CHEQUE','OTHER')),
-  ADD CONSTRAINT purchases_paid_nonnegative_check CHECK (paid_paise >= 0 AND paid_paise <= total_paise);
-
-ALTER TABLE public.purchase_items
-  ADD CONSTRAINT purchase_items_tax_rate_check CHECK (tax_rate_bps BETWEEN 0 AND 2800);
+DO $
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.purchases'::regclass AND conname='purchases_tax_mode_check') THEN
+    ALTER TABLE public.purchases ADD CONSTRAINT purchases_tax_mode_check CHECK (tax_mode IN ('GST','NON_GST'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.purchases'::regclass AND conname='purchases_supply_type_check') THEN
+    ALTER TABLE public.purchases ADD CONSTRAINT purchases_supply_type_check CHECK (supply_type IN ('INTRA','INTER'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.purchases'::regclass AND conname='purchases_payment_mode_check') THEN
+    ALTER TABLE public.purchases ADD CONSTRAINT purchases_payment_mode_check CHECK (payment_mode IN ('CASH','CREDIT','PARTIAL'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.purchases'::regclass AND conname='purchases_payment_method_check') THEN
+    ALTER TABLE public.purchases ADD CONSTRAINT purchases_payment_method_check CHECK (payment_method IN ('CASH','UPI','BANK','CHEQUE','OTHER'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.purchases'::regclass AND conname='purchases_paid_nonnegative_check') THEN
+    ALTER TABLE public.purchases ADD CONSTRAINT purchases_paid_nonnegative_check CHECK (paid_paise >= 0 AND paid_paise <= total_paise);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.purchase_items'::regclass AND conname='purchase_items_tax_rate_check') THEN
+    ALTER TABLE public.purchase_items ADD CONSTRAINT purchase_items_tax_rate_check CHECK (tax_rate_bps BETWEEN 0 AND 2800);
+  END IF;
+END;
+$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS purchases_supplier_invoice_number_uidx
   ON public.purchases(company_id,supplier_id,supplier_invoice_number)
