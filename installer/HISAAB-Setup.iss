@@ -77,9 +77,8 @@ begin
       if ResultCode <> 0 then
         RaiseException('HISAAB installation did not finish successfully. Exit code: ' + IntToStr(ResultCode));
     except
-      MsgBox('HISAAB download/install failed: ' + GetExceptionMessage +
-        #13#10#13#10 + 'Please check your internet connection and try again.',
-        mbError, MB_OK);
+      MsgBox('HISAAB download/install failed: ' + GetExceptionMessage + #13#10#13#10 +
+        'Please check your internet connection and try again.', mbError, MB_OK);
       RaiseException('HISAAB bootstrap installation failed.');
     end;
   end;
