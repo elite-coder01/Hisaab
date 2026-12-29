@@ -84,7 +84,7 @@ function App() {
   }, []);
   return <div className="app-shell">
     <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
-      <div className="brand"><div className="brand-mark">H</div><div><strong>HISAAB</strong><span>Business accounting</span></div></div>
+      <div className="brand"><img className="brand-logo" src="/hisaab-logo.svg" alt="HISAAB" /></div>
       <div className="company-switcher"><div className="company-avatar">{(company?.companyName ?? "B").slice(0,1).toUpperCase()}</div><div className="company-copy"><strong>{company?.companyName ?? "Business"}</strong><span>Local workspace</span></div><ChevronDown size={16}/></div>
       <div className="nav-label">WORKSPACE</div>
       <nav className="nav-list">{mainNav.map(({label,icon:Icon})=><button key={label} className={`nav-item ${active===label?"active":""}`} onClick={()=>{setActive(label);setSidebarOpen(false);}}><Icon size={18} strokeWidth={1.8}/><span>{label}</span></button>)}</nav>
