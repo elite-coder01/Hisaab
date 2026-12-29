@@ -92,11 +92,11 @@ export default function GstReports(){
   },[outLines]);
 
   function exportCsv(){
-    const rows:unknown[][]=[["Report","Tax type","GST rate (%)","Taxable value (paise)","Tax amount (paise)","Line count"]];
+    const rows:unknown[][]=[["Report","Tax type","GST rate (%)","Taxable value (paise)","CGST (paise)","SGST (paise)","IGST (paise)","Total GST (paise)","Line count"]];
     for(const x of outward)rows.push(["Outward supplies",x.kind,x.rate/100,x.taxable,x.cgst,x.sgst,x.igst,x.tax,x.count]);
     for(const x of inward)rows.push(["Inward supplies",x.kind,x.rate/100,x.taxable,x.cgst,x.sgst,x.igst,x.tax,x.count]);
-    rows.push(["Outward total","", "",total(outward,"taxable"),total(outward,"tax"),outLines.length]);
-    rows.push(["Inward total","", "",total(inward,"taxable"),total(inward,"tax"),inLines.length]);
+    rows.push(["Outward total","", "",total(outward,"taxable"),outward.reduce((n,x)=>n+x.cgst,0),outward.reduce((n,x)=>n+x.sgst,0),outward.reduce((n,x)=>n+x.igst,0),total(outward,"tax"),outLines.length]);
+    rows.push(["Inward total","", "",total(inward,"taxable"),inward.reduce((n,x)=>n+x.cgst,0),inward.reduce((n,x)=>n+x.sgst,0),inward.reduce((n,x)=>n+x.igst,0),total(inward,"tax"),inLines.length]);
     const csv=rows.map(row=>row.map(csvCell).join(",")).join("\r\n");
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
     const a=document.createElement("a");a.href=url;a.download="hisaab-gst-summary.csv";a.click();URL.revokeObjectURL(url);
