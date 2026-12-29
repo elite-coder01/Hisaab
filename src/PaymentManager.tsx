@@ -64,7 +64,7 @@ export default function PaymentManager(){
   },[company?.companyId]);
 
   useEffect(()=>{let alive=true;setLoading(true);load().catch(e=>alive&&setError(e.message||"Could not load payments.")).finally(()=>alive&&setLoading(false));return()=>{alive=false;};},[load]);
-  useEffect(()=>{const on=()=>setOnline(true),off=()=>setOnline(false);window.addEventListener("online",on);window.addEventListener("offline",off);return()=>{window.removeEventListener("online",on);window.removeEventListener("offline",off);};},[]);
+  useEffect(()=>{const on=()=>{setOnline(true);void load();},off=()=>setOnline(false);window.addEventListener("online",on);window.addEventListener("offline",off);return()=>{window.removeEventListener("online",on);window.removeEventListener("offline",off);};},[load]);
 
   async function saveDeviceDraft(){
     if(!company?.companyId){setError("Select a business first.");return;}
