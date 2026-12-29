@@ -219,7 +219,7 @@ class MainActivity:ComponentActivity(){
  var amount by remember{mutableStateOf("")}
  var paid by remember{mutableStateOf("0")}
  var note by remember{mutableStateOf("")}
- var error by remember{mutableStateOf("")}
+ var validationError by remember{mutableStateOf("")}
  val selected=products.firstOrNull{it.id==productId}
  LaunchedEffect(selected,type){if(selected!=null){rate=if(type=="PURCHASE")BigMoney(selected.purchasePricePaise) else BigMoney(selected.salePricePaise)}}
  val total=runCatching{if(type=="SALE"||type=="PURCHASE")parseMoneyPaise(rate).let{(parseQuantityMilli(qty)*it/1000)} else parseMoneyPaise(amount)}.getOrDefault(0L)
@@ -234,7 +234,7 @@ class MainActivity:ComponentActivity(){
    }else InputField("Amount (₹)",amount,{amount=it},KeyboardType.Decimal)
    InputField("Paid now (₹)",paid,{paid=it},KeyboardType.Decimal)
    InputField("Note",note,{note=it})
-   if(error.isNotBlank())Text(error,color=Color(0xFFB42318),fontSize=12.sp)
+   if(validationError.isNotBlank())Text(validationError,color=Color(0xFFB42318),fontSize=12.sp)
   }
  },confirmButton={TextButton(onClick={
   try{
@@ -243,18 +243,18 @@ class MainActivity:ComponentActivity(){
    val q=if(type in listOf("SALE","PURCHASE"))parseQuantityMilli(qty) else 0L
    val r=if(type in listOf("SALE","PURCHASE"))parseMoneyPaise(rate) else 0L
    if(type in listOf("SALE","PURCHASE")&&productId==null)error("Select a product") else if(type in listOf("SALE","PURCHASE")&&q<=0)error("Enter quantity") else if(p>a)error("Paid amount cannot exceed total") else save(type,partyId,productId,q,r,a,p,note)
-  }catch(e:Exception){error=e.message?:"Check the entered values"}
+  }catch(e:Exception){validationError=e.message?:"Check the entered values"}
  }){Text("Save",color=Green)}},dismissButton={TextButton(onClick=close){Text("Cancel")}})
 }
 
 @Composable private fun PartyDialog(close:()->Unit,save:(String,String,String,String,Long,String)->Unit){
- var name by remember{mutableStateOf("")};var phone by remember{mutableStateOf("")};var address by remember{mutableStateOf("")};var gst by remember{mutableStateOf("")};var opening by remember{mutableStateOf("0")};var type by remember{mutableStateOf("RECEIVABLE")};var error by remember{mutableStateOf("")}
- AlertDialog(onDismissRequest=close,title={Text("Add party")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.heightIn(max=450.dp)){InputField("Name *",name,{name=it});InputField("Phone",phone,{phone=it},KeyboardType.Phone);InputField("Address",address,{address=it});InputField("GSTIN",gst,{gst=it});InputField("Opening balance (₹)",opening,{opening=it},KeyboardType.Decimal);ChoiceField("Opening balance type",listOf(1L to "Receivable",2L to "Payable"),if(type=="RECEIVABLE")1 else 2,{type=if(it==1L)"RECEIVABLE" else "PAYABLE"});if(error.isNotBlank())Text(error,color=Color.Red,fontSize=12.sp)}},confirmButton={TextButton(onClick={try{if(name.isBlank())error("Name is required") else save(name,phone,address,gst,parseMoneyPaise(opening),type)}catch(e:Exception){error=e.message?:"Invalid value"}}){Text("Save",color=Green)}},dismissButton={TextButton(onClick=close){Text("Cancel")}})
+ var name by remember{mutableStateOf("")};var phone by remember{mutableStateOf("")};var address by remember{mutableStateOf("")};var gst by remember{mutableStateOf("")};var opening by remember{mutableStateOf("0")};var type by remember{mutableStateOf("RECEIVABLE")};var validationError by remember{mutableStateOf("")}
+ AlertDialog(onDismissRequest=close,title={Text("Add party")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.heightIn(max=450.dp)){InputField("Name *",name,{name=it});InputField("Phone",phone,{phone=it},KeyboardType.Phone);InputField("Address",address,{address=it});InputField("GSTIN",gst,{gst=it});InputField("Opening balance (₹)",opening,{opening=it},KeyboardType.Decimal);ChoiceField("Opening balance type",listOf(1L to "Receivable",2L to "Payable"),if(type=="RECEIVABLE")1 else 2,{type=if(it==1L)"RECEIVABLE" else "PAYABLE"});if(validationError.isNotBlank())Text(validationError,color=Color.Red,fontSize=12.sp)}},confirmButton={TextButton(onClick={try{if(name.isBlank())error("Name is required") else save(name,phone,address,gst,parseMoneyPaise(opening),type)}catch(e:Exception){validationError=e.message?:"Invalid value"}}){Text("Save",color=Green)}},dismissButton={TextButton(onClick=close){Text("Cancel")}})
 }
 
 @Composable private fun ProductDialog(close:()->Unit,save:(String,String,String,Long,Long,Long,Long)->Unit){
- var name by remember{mutableStateOf("")};var sku by remember{mutableStateOf("")};var unit by remember{mutableStateOf("PCS")};var sale by remember{mutableStateOf("0")};var purchase by remember{mutableStateOf("0")};var stock by remember{mutableStateOf("0")};var low by remember{mutableStateOf("0")};var error by remember{mutableStateOf("")}
- AlertDialog(onDismissRequest=close,title={Text("Add product")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.heightIn(max=450.dp)){InputField("Product name *",name,{name=it});InputField("SKU / code",sku,{sku=it});ChoiceField("Unit",listOf(1L to "PCS",2L to "KG",3L to "LTR",4L to "BOX",5L to "MTR"),listOf("PCS","KG","LTR","BOX","MTR").indexOf(unit).toLong()+1L,{unit=mapOf(1L to "PCS",2L to "KG",3L to "LTR",4L to "BOX",5L to "MTR")[it]?: "PCS"});InputField("Sale price (₹)",sale,{sale=it},KeyboardType.Decimal);InputField("Purchase price (₹)",purchase,{purchase=it},KeyboardType.Decimal);InputField("Opening stock",stock,{stock=it},KeyboardType.Decimal);InputField("Low stock alert",low,{low=it},KeyboardType.Decimal);if(error.isNotBlank())Text(error,color=Color.Red,fontSize=12.sp)}},confirmButton={TextButton(onClick={try{if(name.isBlank())error("Product name is required") else save(name,sku,unit,parseMoneyPaise(sale),parseMoneyPaise(purchase),parseQuantityMilli(stock),parseQuantityMilli(low))}catch(e:Exception){error=e.message?:"Invalid value"}}){Text("Save",color=Green)}},dismissButton={TextButton(onClick=close){Text("Cancel")}})
+ var name by remember{mutableStateOf("")};var sku by remember{mutableStateOf("")};var unit by remember{mutableStateOf("PCS")};var sale by remember{mutableStateOf("0")};var purchase by remember{mutableStateOf("0")};var stock by remember{mutableStateOf("0")};var low by remember{mutableStateOf("0")};var validationError by remember{mutableStateOf("")}
+ AlertDialog(onDismissRequest=close,title={Text("Add product")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.heightIn(max=450.dp)){InputField("Product name *",name,{name=it});InputField("SKU / code",sku,{sku=it});ChoiceField("Unit",listOf(1L to "PCS",2L to "KG",3L to "LTR",4L to "BOX",5L to "MTR"),listOf("PCS","KG","LTR","BOX","MTR").indexOf(unit).toLong()+1L,{unit=mapOf(1L to "PCS",2L to "KG",3L to "LTR",4L to "BOX",5L to "MTR")[it]?: "PCS"});InputField("Sale price (₹)",sale,{sale=it},KeyboardType.Decimal);InputField("Purchase price (₹)",purchase,{purchase=it},KeyboardType.Decimal);InputField("Opening stock",stock,{stock=it},KeyboardType.Decimal);InputField("Low stock alert",low,{low=it},KeyboardType.Decimal);if(validationError.isNotBlank())Text(validationError,color=Color.Red,fontSize=12.sp)}},confirmButton={TextButton(onClick={try{if(name.isBlank())error("Product name is required") else save(name,sku,unit,parseMoneyPaise(sale),parseMoneyPaise(purchase),parseQuantityMilli(stock),parseQuantityMilli(low))}catch(e:Exception){validationError=e.message?:"Invalid value"}}){Text("Save",color=Green)}},dismissButton={TextButton(onClick=close){Text("Cancel")}})
 }
 
 @Composable private fun ChoiceField(label:String,options:List<Pair<Long,String>>,selected:Long?,onSelect:(Long)->Unit){
