@@ -67,9 +67,12 @@ export default function SalesManager(_props:Props) {
   const due=total.total-(paymentMode==="CASH"?total.total:paymentMode==="CREDIT"?0:Math.round((Number(paidAmount)||0)*100));
 
   const load=useCallback(async()=>{
-    if(!company?.companyId||!supabase)return;
+    if(!company?.companyId)return;
+    const drafts=await listLocalDocumentDrafts(company.companyId,"SALE");
+    setLocalDrafts(drafts);
+    if(!supabase||!navigator.onLine)return;
     const session=await supabase.auth.getSession();
-    if(!session.data.session)throw new Error("Please sign in again.");
+    if(!session.data.session)return;
     const [c,p,s]=await Promise.all([
       supabase.from("customers").select("id,name,phone,address").eq("company_id",company.companyId).is("deleted_at",null).order("name"),
       supabase.from("products").select("id,name,sku,unit_name,sale_price_paise,track_inventory").eq("company_id",company.companyId).is("deleted_at",null).order("name"),
@@ -153,6 +156,7 @@ export default function SalesManager(_props:Props) {
         p_paid_paise:paid,p_notes:notes,p_lines:payload,
       });
       if(saved.error)throw saved.error;
+      if(localDraftId){await deleteLocalDocumentDraft(company.companyId,"SALE",localDraftId);setLocalDraftId(null);}
       if(post) {
         const posted=await supabase.rpc("post_sale_invoice",{p_company_id:company.companyId,p_sale_id:saved.data});
         if(posted.error)throw posted.error;
