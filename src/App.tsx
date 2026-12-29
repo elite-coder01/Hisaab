@@ -7,6 +7,8 @@ import {
 } from "lucide-react";
 import { cloudConfigured } from "./lib/supabase";
 import { getLocalDatabase } from "./lib/localDb";
+import { useActiveCompany } from "./AuthGate";
+import PartyManager from "./PartyManager";
 
 type NavItem = { label: string; icon: typeof LayoutDashboard };
 
@@ -27,6 +29,7 @@ const reportNav: NavItem[] = [
 ];
 
 function App() {
+  const company = useActiveCompany();
   const [active, setActive] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [localStatus, setLocalStatus] = useState<"checking" | "ready" | "error">("checking");
@@ -47,8 +50,8 @@ function App() {
           <div><strong>HISAAB</strong><span>Business accounting</span></div>
         </div>
         <div className="company-switcher">
-          <div className="company-avatar">B</div>
-          <div className="company-copy"><strong>Your business</strong><span>Workspace</span></div>
+          <div className="company-avatar">{(company?.companyName ?? "B").slice(0, 1).toUpperCase()}</div>
+          <div className="company-copy"><strong>{company?.companyName ?? "Business"}</strong><span>Active workspace</span></div>
           <ChevronDown size={16} />
         </div>
         <div className="nav-label">WORKSPACE</div>
@@ -77,8 +80,8 @@ function App() {
           <CircleHelp size={18} /><span>Help & support</span>
         </button>
         <div className="sidebar-footer">
-          <div className="profile-avatar">U</div>
-          <div className="profile-copy"><strong>Account</strong><span>Sign in to continue</span></div>
+          <div className="profile-avatar">{(company?.companyName ?? "H").slice(0, 1).toUpperCase()}</div>
+          <div className="profile-copy"><strong>Business owner</strong><span>Active workspace</span></div>
           <ChevronDown size={16} />
         </div>
       </aside>
@@ -99,6 +102,7 @@ function App() {
         </header>
 
         <div className="page-content">
+          {active === "Customers" || active === "Suppliers" ? <PartyManager kind={active === "Customers" ? "customers" : "suppliers"} /> : <>
           <section className="welcome-row">
             <div>
               <div className="eyebrow">BUSINESS OVERVIEW</div>
@@ -153,6 +157,7 @@ function App() {
             <span>HISAAB · Version 0.1.0 · Foundation build</span>
             <span><ShieldCheck size={14} /> Your data stays under your control</span>
           </footer>
+          </>}
         </div>
       </main>
     </div>
