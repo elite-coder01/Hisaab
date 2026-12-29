@@ -180,7 +180,7 @@ export default function LedgerManager({initialTab="LEDGER"}:{initialTab?:"LEDGER
       head=["Date","Voucher","Description","Debit (paise)","Credit (paise)","Running balance (paise)","Source"];
       body=runningRows.map(r=>[r.date,r.voucher,r.description,r.debit,r.credit,r.balance,r.source]);
     }
-    const csv=[head,...body].map(row=>row.map(csvCell).join(",")).join("\\r\\n");
+    const csv=[head,...body].map(row=>row.map(csvCell).join(",")).join("\r\n");
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
     const a=document.createElement("a");a.href=url;a.download=tab==="PL"?"hisaab-profit-loss.csv":tab==="BALANCE"?"hisaab-balance-sheet.csv":tab==="TRIAL"?"hisaab-trial-balance.csv":"hisaab-ledger.csv";a.click();URL.revokeObjectURL(url);
   }
