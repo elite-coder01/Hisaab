@@ -51,7 +51,7 @@ export default function YearEndManager(){
     finally{setLoading(false);}
   },[company?.companyId]);
   useEffect(()=>{void refresh();},[refresh]);
-  useEffect(()=>{if(!selectedStart&&options[0])setSelectedStart(options[0].start);},[options,selectedStart]);
+  useEffect(()=>{if(options[0]&&!options.some(x=>x.start===selectedStart))setSelectedStart(options[0].start);},[options,selectedStart]);
 
   const loadPreview=useCallback(async()=>{
     if(!company?.companyId||!supabase||!selected)return;
@@ -126,7 +126,7 @@ export default function YearEndManager(){
       </button>
     </section>
     <section className="panel ledger-report"><div className="ledger-report-title"><div><h3>Closing history</h3><p>Immutable year-end closing vouchers</p></div><button className="secondary-button" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={14}/> Refresh</button></div>
-      {loading?<div className="party-empty"><RefreshCw className="spin"/>Loading closing history…</div>:closings.length===0?<div className="party-empty">No financial years have been closed yet.</div>:<div className="party-table-scroll"><table className="party-table"><thead><tr><th>Financial year</th><th>Period</th><th>Closing voucher</th><th>Closed at</th></tr></thead><tbody>{closings.map(x=><tr key={x.id}><td><strong>{x.fiscal_year}</strong></td><td>{x.start_date} to {x.end_date}</td><td>{x.journal_entry_id.slice(0,8).toUpperCase()}</td><td>{new Date(x.closed_at).toLocaleString("en-IN")}</td></tr>)}</tbody></table></div>}
+      {loading?<div className="party-empty"><RefreshCw className="spin"/>Loading closing history…</div>:closings.length===0?<div className="party-empty">No financial years have been closed yet.</div>:<div className="party-table-scroll"><table className="party-table"><thead><tr><th>Financial year</th><th>Period</th><th>Closing voucher</th><th>Closed at</th></tr></thead><tbody>{closings.map(x=><tr key={x.id}><td><strong>{x.fiscal_year}</strong></td><td>{x.start_date} to {x.end_date}</td><td>{"CLOSE-"+x.fiscal_year}</td><td>{new Date(x.closed_at).toLocaleString("en-IN")}</td></tr>)}</tbody></table></div>}
     </section>
   </div>;
 }
