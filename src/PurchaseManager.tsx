@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, Cloud, CloudOff, FileText, Plus, Printer, RefreshCw, Save, Send, Trash2 } from "lucide-react";
 import { useActiveCompany } from "./AuthGate";
 import { supabase } from "./lib/supabase";
+import { deleteLocalDocumentDraft, listLocalDocumentDrafts, saveLocalDocumentDraft, type LocalDocumentDraft } from "./lib/localDrafts";
 
 type Supplier={id:string;name:string;phone:string;address:string};
 type Product={id:string;name:string;sku:string;unit_name:string;purchase_price_paise:number;track_inventory:boolean};
@@ -37,6 +38,8 @@ export default function PurchaseManager(_props:Props){
   const [purchases,setPurchases]=useState<Purchase[]>([]);
   const [items,setItems]=useState<PurchaseItem[]>([]);
   const [selected,setSelected]=useState<Purchase|null>(null);
+  const [localDrafts,setLocalDrafts]=useState<LocalDocumentDraft[]>([]);
+  const [localDraftId,setLocalDraftId]=useState<string|null>(null);
   const [supplierId,setSupplierId]=useState("");
   const [billDate,setBillDate]=useState(today());
   const [dueDate,setDueDate]=useState("");
@@ -61,9 +64,12 @@ export default function PurchaseManager(_props:Props){
   const selectedSupplier=suppliers.find(s=>s.id===(selected?.supplier_id||supplierId));
 
   const load=useCallback(async()=>{
-    if(!company?.companyId||!supabase)return;
+    if(!company?.companyId)return;
+    const drafts=await listLocalDocumentDrafts(company.companyId,"PURCHASE");
+    setLocalDrafts(drafts);
+    if(!supabase||!navigator.onLine)return;
     const session=await supabase.auth.getSession();
-    if(!session.data.session)throw new Error("Please sign in again.");
+    if(!session.data.session)return;
     const [s,p,b]=await Promise.all([
       supabase.from("suppliers").select("id,name,phone,address").eq("company_id",company.companyId).is("deleted_at",null).order("name"),
       supabase.from("products").select("id,name,sku,unit_name,purchase_price_paise,track_inventory").eq("company_id",company.companyId).is("deleted_at",null).order("name"),
@@ -79,10 +85,21 @@ export default function PurchaseManager(_props:Props){
   useEffect(()=>{const on=()=>setOnline(true),off=()=>setOnline(false);window.addEventListener("online",on);window.addEventListener("offline",off);return()=>{window.removeEventListener("online",on);window.removeEventListener("offline",off);};},[]);
 
   function resetEditor(){
-    setSelected(null);setItems([]);setSupplierId("");setBillDate(today());setDueDate("");setSupplierInvoiceNumber("");
+    setSelected(null);setLocalDraftId(null);setItems([]);setSupplierId("");setBillDate(today());setDueDate("");setSupplierInvoiceNumber("");
     setTaxMode("NON_GST");setSupplyType("INTRA");setStateCode("");setPaymentMode("CREDIT");
     setPaymentMethod("CASH");setPaidAmount("0");setNotes("");setLines([newLine()]);
     setError("");setNotice("");setMode("editor");
+  }
+  async function openLocalDraft(draft:LocalDocumentDraft) {
+    try {
+      const data=JSON.parse(draft.payload_json) as {supplierId:string;billDate:string;dueDate:string;supplierInvoiceNumber:string;taxMode:string;supplyType:string;stateCode:string;paymentMode:string;paymentMethod:string;paidAmount:string;notes:string;lines:Line[]};
+      setSelected(null);setLocalDraftId(draft.id);setItems([]);
+      setSupplierId(data.supplierId);setBillDate(data.billDate);setDueDate(data.dueDate);
+      setSupplierInvoiceNumber(data.supplierInvoiceNumber);setTaxMode(data.taxMode);setSupplyType(data.supplyType);
+      setStateCode(data.stateCode);setPaymentMode(data.paymentMode);setPaymentMethod(data.paymentMethod);
+      setPaidAmount(data.paidAmount);setNotes(data.notes);setLines(data.lines);
+      setError("");setNotice("Local-only draft. Save it while online to create a cloud draft.");setMode("editor");
+    } catch { setError("This local purchase draft is damaged and cannot be opened."); }
   }
   async function openPurchase(p:Purchase){
     setSelected(p);setError("");setNotice("");
@@ -121,13 +138,23 @@ export default function PurchaseManager(_props:Props){
       const payload=lines.map(l=>({product_id:l.product_id||null,description:l.description.trim(),
         quantity:Number(l.quantity),unit_cost_paise:Math.round(Number(l.unit_cost)*100),
         discount_paise:Math.round(Number(l.discount)*100),tax_rate_bps:taxMode==="GST"?Number(l.tax_rate):0,hsn_code:l.hsn_code}));
+      if(!navigator.onLine) {
+        if(post) throw new Error("Posting requires an internet connection. Save the purchase as a local draft first.");
+        const id=localDraftId??crypto.randomUUID();
+        await saveLocalDocumentDraft(company.companyId,"PURCHASE",id,{supplierId,billDate,dueDate,supplierInvoiceNumber,taxMode,supplyType,stateCode,paymentMode,paymentMethod,paidAmount,notes,lines});
+        setLocalDraftId(id);
+        setNotice("Saved on this device only. It will remain here until you save it to the cloud.");
+        await load();
+        return;
+      }
       const saved=await supabase.rpc("save_purchase_draft",{
-        p_company_id:company.companyId,p_purchase_id:selected?.id??null,p_supplier_id:supplierId,
+        p_company_id:company.companyId,p_purchase_id:selected?.id??localDraftId??null,p_supplier_id:supplierId,
         p_bill_date:billDate,p_due_date:dueDate||null,p_supplier_invoice_number:supplierInvoiceNumber,
         p_tax_mode:taxMode,p_supply_type:supplyType,p_place_of_supply_state_code:stateCode,
         p_payment_mode:paymentMode,p_payment_method:paymentMethod,p_paid_paise:paid,p_notes:notes,p_lines:payload,
       });
       if(saved.error)throw saved.error;
+      if(localDraftId){await deleteLocalDocumentDraft(company.companyId,"PURCHASE",localDraftId);setLocalDraftId(null);}
       if(post){
         const posted=await supabase.rpc("post_purchase_bill",{p_company_id:company.companyId,p_purchase_id:saved.data});
         if(posted.error)throw posted.error;
@@ -146,6 +173,7 @@ export default function PurchaseManager(_props:Props){
     {mode==="list"?<>
       <div className="purchase-heading"><div><div className="eyebrow">SUPPLIER BILLING & STOCK RECEIVING</div><h2>Purchase Bills</h2><p>Record supplier invoices and receive inventory.</p></div><button className="primary-button" onClick={resetEditor}><Plus size={16}/> New purchase</button></div>
       <div className="purchase-status"><span className={online?"online":"offline"}>{online?<Cloud size={15}/>:<CloudOff size={15}/>} {online?"Cloud connected":"Offline"}</span><span>{purchases.length} recent bills</span><button className="secondary-button" onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button></div>
+      {localDrafts.length>0&&<section className="panel local-drafts-panel"><div className="local-drafts-heading"><strong>Saved on this device</strong><span>{localDrafts.length} local draft{localDrafts.length===1?"":"s"}</span></div>{localDrafts.map(d=><button type="button" className="local-draft-row" key={d.id} onClick={()=>void openLocalDraft(d)}><span><strong>Local purchase draft</strong><small>Updated {new Date(d.updated_at).toLocaleString("en-IN")}</small></span><span className="local-only-badge">LOCAL ONLY</span></button>)}</section>}
       {(error||notice)&&<div className={`party-feedback ${error?"party-error":"party-notice"}`}>{error||notice}</div>}
       <section className="panel purchase-list-panel">
         {loading?<div className="party-empty"><RefreshCw className="spin"/>Loading purchases…</div>:purchases.length===0?
@@ -211,7 +239,7 @@ export default function PurchaseManager(_props:Props){
               <div className="sales-immutable-note"><CheckCircle2 size={16}/> Posted bills are locked. Corrections require a purchase return/reversal.</div>
             </>:<>
               <button className="secondary-button" disabled={saving} onClick={()=>void saveDraft(false)}><Save size={16}/>{saving?"Saving…":"Save draft"}</button>
-              <button className="primary-button" disabled={saving} onClick={()=>void saveDraft(true)}><Send size={16}/>{saving?"Processing…":"Post purchase"}</button>
+              <button className="primary-button" disabled={saving||!online||!!localDraftId} onClick={()=>void saveDraft(true)}><Send size={16}/>{saving?"Processing…":"Post purchase"}</button>
               <div className="sales-immutable-note">Posting assigns the bill number, increases stock, records supplier payment and creates balanced accounting entries.</div>
             </>}
           </section>
