@@ -191,7 +191,8 @@ class MainActivity:ComponentActivity(){
   item{Text("Party ledger overview",fontSize=12.sp,color=Muted)}
   items(parties,key={it.id}){p->
    val entries=tx.filter{it.partyId==p.id}
-   val balance=entries.sumOf{when(it.type){"SALE"->it.amountPaise;"PURCHASE"->-it.amountPaise;"PAYMENT_IN"->-it.amountPaise;"PAYMENT_OUT"->it.amountPaise;else->0L}}
+   val opening=if(p.balanceType=="PAYABLE")-p.openingBalancePaise else p.openingBalancePaise
+   val balance=opening+entries.sumOf{when(it.type){"SALE"->it.amountPaise;"PURCHASE"->-it.amountPaise;"PAYMENT_IN"->-it.amountPaise;"PAYMENT_OUT"->it.amountPaise;else->0L}}
    Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(15.dp)){Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){Text(p.name,Modifier.weight(1f),fontWeight=FontWeight.SemiBold,color=Ink);Text(formatMoney(balance),fontWeight=FontWeight.Bold,color=if(balance>=0)Green else Color(0xFFB45309))}}
   }
   item{Text("A positive balance means customer receivable; a negative balance means supplier payable. Opening balances and payment allocation need the next ledger phase.",fontSize=11.sp,color=Muted)}
