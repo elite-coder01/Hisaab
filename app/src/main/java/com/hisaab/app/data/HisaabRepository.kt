@@ -15,21 +15,21 @@ class HisaabRepository(private val db:HisaabDatabase) {
   if(id==null) db.parties().insert(PartyEntity(name=name.trim(),phone=phone.trim(),address=address.trim(),gstin=gstin.trim().uppercase(),openingBalancePaise=opening,balanceType=balanceType))
   else db.parties().update(id,name.trim(),phone.trim(),address.trim(),gstin.trim().uppercase(),opening,balanceType)
  }
- suspend fun deleteParty(id:Long)=db.parties().delete(id)
+ suspend fun deleteParty(id:Long){require(db.parties().linkedTransactions(id)==0){"Party has linked transactions and cannot be deleted"};db.parties().delete(id)}
  suspend fun saveProduct(id:Long?,name:String,sku:String,unit:String,sale:Long,purchase:Long,stock:Long,low:Long){
   require(name.isNotBlank()){"Product name is required"}
   require(sale>=0 && purchase>=0 && stock>=0 && low>=0){"Values cannot be negative"}
   if(id==null) db.products().insert(ProductEntity(name=name.trim(),sku=sku.trim().uppercase(),unit=unit, salePricePaise=sale,purchasePricePaise=purchase,stockMilli=stock,lowStockMilli=low))
   else db.products().update(id,name.trim(),sku.trim().uppercase(),unit,sale,purchase,stock,low)
  }
- suspend fun deleteProduct(id:Long)=db.products().delete(id)
+ suspend fun deleteProduct(id:Long){require(db.products().linkedTransactions(id)==0){"Product has linked transactions and cannot be deleted"};db.products().delete(id)}
 
  suspend fun addTransaction(type:String,partyId:Long?,productId:Long?,quantityMilli:Long,unitPricePaise:Long,amountPaise:Long,paidPaise:Long,dateMillis:Long,note:String){
   require(type in setOf("SALE","PURCHASE","EXPENSE","PAYMENT_IN","PAYMENT_OUT")){"Unsupported transaction type"}
   require(amountPaise>0){"Amount must be greater than zero"}
   require(paidPaise in 0..amountPaise){"Paid amount is invalid"}
   require(quantityMilli>=0 && unitPricePaise>=0){"Quantity and rate cannot be negative"}
-  if(type in setOf("SALE","PURCHASE")) require(partyId!=null){"Select a party"}
+  if(type in setOf("SALE","PURCHASE","PAYMENT_IN","PAYMENT_OUT")) require(partyId!=null){"Select a party"}
   db.withTransaction {
    val product=productId?.let{db.products().get(it)}
    if(productId!=null && product==null) error("Selected product was not found")
