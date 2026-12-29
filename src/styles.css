@@ -598,3 +598,15 @@ h1 { font: 800 27px system-ui, sans-serif; letter-spacing: -.04em; margin: 0; co
 .payment-local-row>span,.expense-local-row>span{min-width:0;overflow-wrap:anywhere}
 .payment-local-row>strong,.expense-local-row>strong{white-space:nowrap;color:#245f3b}
 @media(max-width:560px){.payment-local-row{align-items:flex-start;flex-wrap:wrap}.payment-submit-actions>*{flex:1 1 100%}}
+
+.party-conflict-panel{padding:16px;margin-bottom:16px;border:1px solid #e9c98a;background:#fffdf7}
+.party-conflict-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.party-conflict-heading>div{display:grid;gap:4px}
+.party-conflict-heading strong{font-size:14px;color:#7a4d12}
+.party-conflict-heading span,.party-conflict-copy span,.party-conflict-copy small{font-size:12px;color:#746b5b}
+.party-conflict-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid #f0e5ce}
+.party-conflict-copy{display:grid;gap:4px;min-width:0}
+.party-conflict-copy>strong{font-size:13px;color:#292d2a}
+.party-conflict-copy span{overflow-wrap:anywhere}
+.party-conflict-actions{display:flex;gap:8px;flex-wrap:wrap;flex-shrink:0}
+@media(max-width:680px){.party-conflict-row{align-items:stretch;flex-direction:column}.party-conflict-actions>*{flex:1 1 100%}.party-conflict-heading{flex-direction:column}}
