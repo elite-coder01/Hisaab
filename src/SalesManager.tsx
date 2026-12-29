@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, Cloud, CloudOff, FileText, Plus, Printer, RefreshCw, Save, Send, Trash2 } from "lucide-react";
 import { useActiveCompany } from "./AuthGate";
 import { supabase } from "./lib/supabase";
+import { getLocalDatabase } from "./lib/localDb";
 import { deleteLocalDocumentDraft, listLocalDocumentDrafts, saveLocalDocumentDraft, type LocalDocumentDraft } from "./lib/localDrafts";
 
 type Customer = { id:string; name:string; phone:string; address:string; gstin?:string };
