@@ -63,7 +63,7 @@ async function writeCache(db: Awaited<ReturnType<typeof getLocalDatabase>>, part
 async function queueParty(db: Awaited<ReturnType<typeof getLocalDatabase>>, party: Party, baseVersion: number) {
   const pending = await db.select<OutboxRow[]>(
     "SELECT operation_id,entity_id,payload_json,base_version,status FROM sync_outbox WHERE company_id=? AND entity_type=? AND entity_id=? AND status='PENDING' ORDER BY created_at DESC LIMIT 1",
-    [party.company_id, party.deleted_at ? "archived_party" : "party", party.id],
+    [party.company_id, "party", party.id],
   );
   const payload = JSON.stringify(party);
   const payloadHash = hashText(payload);
@@ -165,11 +165,18 @@ export default function PartyManager({ kind }: Props) {
         let saved: { id: string; version: number } | null = null;
         let syncError: string | null = null;
         if (Number(operation.base_version) === 0) {
-          const existing = await supabase.from(table).select("id,version").eq("id", party.id).eq("company_id", company.companyId).maybeSingle();
+          const existing = await supabase.from(table).select(fields).eq("id", party.id).eq("company_id", company.companyId).maybeSingle();
           if (existing.error) syncError = existing.error.message;
           else if (existing.data) {
-            const check = await supabase.from(table).select("id").eq("id", party.id).eq("company_id", company.companyId).eq("name", party.name).maybeSingle();
-            if (check.data) saved = { id: party.id, version: existing.data.version };
+            const row = existing.data as Party;
+            const same = row.name === party.name &&
+              row.phone === party.phone &&
+              row.email === party.email &&
+              row.address === party.address &&
+              Number(row.opening_balance_paise) === Number(party.opening_balance_paise) &&
+              row.notes === party.notes &&
+              (row.deleted_at ?? null) === (party.deleted_at ?? null);
+            if (same) saved = { id: party.id, version: Number(row.version) };
             else syncError = "A record with this ID already exists with different data.";
           } else {
             const inserted = await supabase.from(table).insert(payload).select("id,version").single();
