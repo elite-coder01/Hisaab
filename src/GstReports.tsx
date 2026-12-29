@@ -31,8 +31,8 @@ export default function GstReports(){
         const result:any[]=[];
         for(let offset=0;;offset+=1000){
           const q=table==="sales"
-            ?await db.from("sales").select("id,invoice_number,invoice_date,tax_mode,supply_type,place_of_supply_state_code").eq("company_id",companyId).eq("status","POSTED").eq("tax_mode","GST").gte("invoice_date",from).lte("invoice_date",to).order("invoice_date").range(offset,offset+999)
-            :await db.from("purchases").select("id,bill_number,bill_date,tax_mode,supply_type,place_of_supply_state_code").eq("company_id",companyId).eq("status","POSTED").eq("tax_mode","GST").gte("bill_date",from).lte("bill_date",to).order("bill_date").range(offset,offset+999);
+            ?await db!.from("sales").select("id,invoice_number,invoice_date,tax_mode,supply_type,place_of_supply_state_code").eq("company_id",companyId).eq("status","POSTED").eq("tax_mode","GST").gte("invoice_date",from).lte("invoice_date",to).order("invoice_date").range(offset,offset+999)
+            :await db!.from("purchases").select("id,bill_number,bill_date,tax_mode,supply_type,place_of_supply_state_code").eq("company_id",companyId).eq("status","POSTED").eq("tax_mode","GST").gte("bill_date",from).lte("bill_date",to).order("bill_date").range(offset,offset+999);
           if(q.error)throw q.error;
           result.push(...(q.data??[]));
           if((q.data??[]).length<1000)break;
@@ -48,7 +48,7 @@ export default function GstReports(){
           const batch=ids.slice(i,i+100);if(!batch.length)continue;
           const fk=table==="sale_items"?"sale_id":"purchase_id";
           for(let offset=0;;offset+=1000){
-            const q=await supabase!.from(table).select("id,description,hsn_code,tax_rate_bps,tax_type,tax_paise,line_total_paise,discount_paise").eq("company_id",company.companyId).in(fk,batch).range(offset,offset+999);
+            const q=await db!.from(table).select("id,description,hsn_code,tax_rate_bps,tax_type,tax_paise,line_total_paise,discount_paise").eq("company_id",companyId).in(fk,batch).range(offset,offset+999);
             if(q.error)throw q.error;
             result.push(...(q.data??[]) as TaxLine[]);
             if((q.data??[]).length<1000)break;
