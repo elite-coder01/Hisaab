@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  Activity, ArrowDownLeft, ArrowUpRight, Banknote, Bell, Boxes,
+  Activity, ArrowDownLeft, ArrowUpRight, Archive, Banknote, Bell, Boxes,
   ChevronDown, CircleHelp, Cloud, CreditCard, FileBarChart,
   FileText, FileSpreadsheet, CalendarClock, LayoutDashboard, Menu, Package, Plus, Search,
   Settings, ShieldCheck, Users, Wallet,
@@ -17,6 +17,7 @@ import ExpenseManager from "./ExpenseManager";
 import LedgerManager from "./LedgerManager";
 import GstReports from "./GstReports";
 import YearEndManager from "./YearEndManager";
+import BackupRestoreManager from "./BackupRestoreManager";
 
 type NavItem = { label: string; icon: typeof LayoutDashboard };
 
@@ -34,6 +35,7 @@ const reportNav: NavItem[] = [
   { label: "Reports", icon: FileBarChart },
   { label: "GST Reports", icon: FileSpreadsheet },
   { label: "Year Closing", icon: CalendarClock },
+  { label: "Backup & Restore", icon: Archive },
   { label: "Ledger", icon: FileText },
   { label: "Bank & Cash", icon: Banknote },
 ];
@@ -112,7 +114,7 @@ function App() {
         </header>
 
         <div className="page-content">
-          {active === "Customers" || active === "Suppliers" ? <PartyManager kind={active === "Customers" ? "customers" : "suppliers"} /> : active === "Inventory" ? <ProductsInventoryManager /> : active === "Sales" ? <SalesManager /> : active === "Purchase" ? <PurchaseManager /> : active === "Payments" ? <PaymentManager /> : active === "Expenses" ? <ExpenseManager /> : active === "GST Reports" ? <GstReports /> : active === "Year Closing" ? <YearEndManager /> : active === "Reports" ? <LedgerManager initialTab="PL" /> : active === "Ledger" ? <LedgerManager /> : active === "Bank & Cash" ? <LedgerManager initialTab="CASH" /> : <>
+          {active === "Customers" || active === "Suppliers" ? <PartyManager kind={active === "Customers" ? "customers" : "suppliers"} /> : active === "Inventory" ? <ProductsInventoryManager /> : active === "Sales" ? <SalesManager /> : active === "Purchase" ? <PurchaseManager /> : active === "Payments" ? <PaymentManager /> : active === "Expenses" ? <ExpenseManager /> : active === "GST Reports" ? <GstReports /> : active === "Year Closing" ? <YearEndManager /> : active === "Backup & Restore" ? <BackupRestoreManager /> : active === "Reports" ? <LedgerManager initialTab="PL" /> : active === "Ledger" ? <LedgerManager /> : active === "Bank & Cash" ? <LedgerManager initialTab="CASH" /> : <>
           <section className="welcome-row">
             <div>
               <div className="eyebrow">BUSINESS OVERVIEW</div>
