@@ -48,6 +48,11 @@ jobs:
             if (-not (Test-Path $file)) { throw "Required Tauri icon was not generated: $file" }
           }
 
+      - name: Verify frontend
+        run: |
+          npm run typecheck
+          npm run build
+
       - name: Build Tauri Windows application
         run: npx tauri build --bundles nsis
 
