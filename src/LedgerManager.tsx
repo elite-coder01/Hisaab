@@ -36,12 +36,16 @@ export default function LedgerManager(){
 
   const load=useCallback(async()=>{
     if(!company?.companyId||!supabase)return;
-    const [a,l]=await Promise.all([
-      supabase.from("accounts").select("id,code,name,account_type,is_active").eq("company_id",company.companyId).order("code"),
-      supabase.from("journal_lines").select("id,account_id,description,debit_paise,credit_paise,journal_entry_id").eq("company_id",company.companyId).range(0,4999)
-    ]);
-    if(a.error)throw a.error;if(l.error)throw l.error;
-    const journalLines=(l.data??[]) as JournalLine[];
+    const a=await supabase.from("accounts").select("id,code,name,account_type,is_active").eq("company_id",company.companyId).order("code");
+    if(a.error)throw a.error;
+    const journalLines:JournalLine[]=[];
+    for(let offset=0;offset<5000;offset+=1000){
+      const page=await supabase.from("journal_lines").select("id,account_id,description,debit_paise,credit_paise,journal_entry_id").eq("company_id",company.companyId).range(offset,offset+999);
+      if(page.error)throw page.error;
+      const batch=(page.data??[]) as JournalLine[];
+      journalLines.push(...batch);
+      if(batch.length<1000)break;
+    }
     const ids=[...new Set(journalLines.map(x=>x.journal_entry_id))];
     let journalEntries:JournalEntry[]=[];
     for(let i=0;i<ids.length;i+=150){
@@ -51,8 +55,9 @@ export default function LedgerManager(){
       if(e.error)throw e.error;
       journalEntries=journalEntries.concat((e.data??[]) as JournalEntry[]);
     }
+    const postedIds=new Set(journalEntries.map(e=>e.id));
     setAccounts((a.data??[]) as Account[]);
-    setLines(journalLines.filter(x=>journalEntries.some(e=>e.id===x.journal_entry_id)));
+    setLines(journalLines.filter(x=>postedIds.has(x.journal_entry_id)));
     setEntries(journalEntries);
     setAccountId(v=>v||a.data?.find(x=>x.code==="1000")?.id||a.data?.[0]?.id||"");
   },[company?.companyId]);
