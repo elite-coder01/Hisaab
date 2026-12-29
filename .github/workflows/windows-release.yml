@@ -35,8 +35,11 @@ jobs:
       - name: Install frontend dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Generate platform icons
+        run: npx tauri icon src-tauri/icons/hisaab-source.svg --output src-tauri/icons
+
       - name: Build Tauri Windows application
-        run: npm run tauri -- build --bundles nsis
+        run: npx tauri build --bundles nsis
 
       - name: Prepare release payload and checksum
         shell: pwsh
