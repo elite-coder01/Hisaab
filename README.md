@@ -26,14 +26,13 @@ Native offline-first accounting and inventory application.
 ## Important limitations
 This is an actively developed first usable data layer, not yet a complete accounting suite. Multi-line GST invoices, invoice PDF/print/share, payment allocation across invoices, formal double-entry journal, opening/closing stock period accounting, accurate P&L and balance sheet, bank reconciliation, backup/restore, search/filter/date ranges and edit workflows remain to be implemented and tested. Reports currently show operational totals and must not be treated as statutory financial statements.
 
-## Build verification
+## Build and release status
+
+Automated APK build workflows and signed APK release workflows have been removed from this repository. Android source code and Gradle project files are retained for development; no APK is built or published automatically.
+
+
 Pushes to `preview-ui` trigger GitHub Actions to build and upload a debug APK artifact. Debug builds are for testing only.
 
-## Production update releases
-The signed release workflow publishes an APK asset when a `v*` tag is pushed. It requires these repository Actions secrets:
-- `ANDROID_KEYSTORE_BASE64`
-- `ANDROID_KEYSTORE_PASSWORD`
-- `ANDROID_KEY_ALIAS`
-- `ANDROID_KEY_PASSWORD`
+## Build and release status
 
-All production APKs must use the same signing key and a strictly higher versionCode. Android still requires user approval to install downloaded updates.
+Automated APK build workflows and signed APK release workflows have been removed from this repository. Android source code and Gradle project files are retained for development; no APK is built or published automatically.
