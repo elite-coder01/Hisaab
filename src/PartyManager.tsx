@@ -79,7 +79,7 @@ async function queueParty(db: Awaited<ReturnType<typeof getLocalDatabase>>, part
   await db.execute(
     `INSERT INTO sync_outbox(operation_id,company_id,device_id,idempotency_key,entity_type,entity_id,operation_type,payload_json,payload_hash,base_version,status)
      VALUES(?,?,?,?,?,?,'UPSERT',?,?,?,'PENDING')`,
-    [operationId, party.company_id, deviceId, operationId, party.deleted_at ? "archived_party" : "party", party.id, payload, payloadHash, baseVersion],
+    [operationId, party.company_id, deviceId, operationId, "party", party.id, payload, payloadHash, baseVersion],
   );
 }
 
