@@ -22,9 +22,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: hisaab-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android-debug-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,6 +38,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22.13.1"
+          cache: npm
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -40,19 +46,28 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      # Avoid the action's obsolete default "tools" package.
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools"
 
       - name: Install pinned Android SDK components
+        shell: bash
         run: |
+          set -euo pipefail
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0" \
             "ndk;27.0.12077973"
+          ndk_path="$ANDROID_HOME/ndk/27.0.12077973"
+          test -d "$ndk_path" || { echo "Pinned Android NDK was not installed: $ndk_path"; exit 1; }
+          {
+            echo "ANDROID_NDK_HOME=$ndk_path"
+            echo "ANDROID_NDK_ROOT=$ndk_path"
+            echo "NDK_HOME=$ndk_path"
+          } >> "$GITHUB_ENV"
+          echo "Using pinned NDK: $ndk_path"
 
       - name: Setup Rust and Android target
         uses: dtolnay/rust-toolchain@stable
@@ -60,18 +75,22 @@ jobs:
           targets: aarch64-linux-android
 
       - name: Install frontend dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify frontend
+        run: |
+          npm run typecheck
+          npm run build
 
       - name: Generate and verify app icons
         working-directory: src-tauri
+        shell: bash
         run: |
+          set -euo pipefail
           ../node_modules/.bin/tauri icon icons/hisaab-source.svg --output icons
-          test -f icons/icon.ico
-          test -f icons/icon.icns
-          test -f icons/icon.png
-          test -f icons/32x32.png
-          test -f icons/128x128.png
-          test -f "icons/128x128@2x.png"
+          for file in icons/icon.ico icons/icon.icns icons/icon.png icons/32x32.png icons/128x128.png "icons/128x128@2x.png"; do
+            test -s "$file" || { echo "Required Tauri icon missing or empty: $file"; exit 1; }
+          done
 
       - name: Initialize Android project
         run: npx tauri android init --ci
@@ -81,34 +100,63 @@ jobs:
         run: |
           set -euo pipefail
           activity="$(find src-tauri/gen/android/app/src/main/java -name MainActivity.kt -print -quit)"
+          tauri_activity="$(find src-tauri/gen/android/app/src/main/java -name TauriActivity.kt -print -quit)"
           test -n "$activity" || { echo "Tauri Android MainActivity.kt was not generated"; exit 1; }
+          test -n "$tauri_activity" || { echo "Tauri Android TauriActivity.kt was not generated"; exit 1; }
+
           package_name="$(sed -n 's/^package[[:space:]]\+//p' "$activity" | head -n 1)"
-          test -n "$package_name" || { echo "Could not detect Android package name"; exit 1; }
+          tauri_package="$(sed -n 's/^package[[:space:]]\+//p' "$tauri_activity" | head -n 1)"
+          test -n "$package_name" || { echo "Could not detect MainActivity package"; exit 1; }
+          test "$package_name" = "$tauri_package" || {
+            echo "TauriActivity package ($tauri_package) does not match MainActivity package ($package_name)"
+            exit 1
+          }
+
           cat > "$activity" <<EOF
           package $package_name
 
           import android.graphics.Color
           import android.os.Bundle
           import android.view.View
-          import app.tauri.TauriActivity
 
           class MainActivity : TauriActivity() {
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   window.statusBarColor = Color.TRANSPARENT
-                  window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                  window.decorView.systemUiVisibility =
+                      window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
               }
           }
           EOF
-          echo "Transparent status bar and dark system icons configured in $activity"
+          if grep -q "import app.tauri.TauriActivity" "$activity"; then
+            echo "Invalid TauriActivity import detected"
+            exit 1
+          fi
+          echo "Transparent status bar configured; TauriActivity resolved from the generated app package."
 
       - name: Build Android debug APK
+        env:
+          CARGO_BUILD_JOBS: "2"
         run: npx tauri android build --debug --apk --target aarch64 --ci
+
+      - name: Verify generated APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find src-tauri/gen/android/app/build/outputs/apk -type f -name "*.apk" -size +0c)
+          if [ "${#apks[@]}" -eq 0 ]; then
+            echo "Android build completed without producing a non-empty APK."
+            exit 1
+          fi
+          printf 'Verified APK: %s\n' "${apks[@]}"
+          mkdir -p artifacts
+          cp "${apks[0]}" artifacts/HISAAB-Android-debug-arm64.apk
+          sha256sum artifacts/HISAAB-Android-debug-arm64.apk > artifacts/SHA256SUMS.txt
 
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
           name: HISAAB-Android-Debug-APK
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: artifacts/*
           if-no-files-found: error
           retention-days: 14
