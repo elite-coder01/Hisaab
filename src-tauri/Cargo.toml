@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "HISAAB accounting software"
 authors = ["HISAAB"]
 edition = "2021"
-rust-version = "1.94"
+rust-version = "1.97"
 
 [lib]
 name = "hisaab_lib"
