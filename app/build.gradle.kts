@@ -7,7 +7,7 @@ plugins {
 android {
     namespace = "com.hisaab.app"
     compileSdk = 35
-    defaultConfig { applicationId = "com.hisaab.app"; minSdk = 26; targetSdk = 35; versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt(); versionName = System.getenv("VERSION_NAME") ?: "0.1.0" }
+    defaultConfig { applicationId = "com.hisaab.app"; minSdk = 26; targetSdk = 35; versionCode = (System.getenv("VERSION_CODE") ?: "2").toInt(); versionName = System.getenv("VERSION_NAME") ?: "0.2.0" }
     buildFeatures { compose = true; buildConfig = true }
     signingConfigs {
         create("release") {
