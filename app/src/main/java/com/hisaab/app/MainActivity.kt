@@ -33,15 +33,16 @@ class MainActivity:ComponentActivity(){
 }
 @Composable private fun HisaabHome(){
  var page by remember { mutableStateOf("Home") }
- var autoUpdate by remember { mutableStateOf(AppUpdater.isAutoUpdateEnabled(androidx.compose.ui.platform.LocalContext.current)) }
- var updateStatus by remember { mutableStateOf("Updates are checked automatically when enabled.") }
  val context=androidx.compose.ui.platform.LocalContext.current
+ var autoUpdate by remember { mutableStateOf(AppUpdater.isAutoUpdateEnabled(context)) }
+ var updateStatus by remember { mutableStateOf("Updates are checked automatically when enabled.") }
  val scope= rememberCoroutineScope()
  val pages=listOf("Home","Sales","Purchase","Inventory","More")
  LaunchedEffect(Unit) {
   if(autoUpdate) {
-   val result=AppUpdater.checkAndDownload(context)
-   updateStatus=result
+   val request=PeriodicWorkRequestBuilder<UpdateWorker>(12,TimeUnit.HOURS).build()
+   WorkManager.getInstance(context).enqueueUniquePeriodicWork("hisaab-auto-update",ExistingPeriodicWorkPolicy.KEEP,request)
+   updateStatus=AppUpdater.checkAndDownload(context)
   }
   AppUpdater.installIfDownloaded(context)?.let { updateStatus=it }
  }
@@ -67,12 +68,12 @@ class MainActivity:ComponentActivity(){
   Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(16.dp)){
    Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Automatic updates",fontWeight=FontWeight.Bold,color=Ink,fontSize=17.sp);Text("Check for new HISAAB versions",color=Color.Gray,fontSize=12.sp)};Switch(checked=auto,onCheckedChange=onToggle,colors=SwitchDefaults.colors(checkedTrackColor=Green))}
    HorizontalDivider(Modifier.padding(vertical=12.dp),color=Bg)
-   Text("Current version  0.1.0",color=Ink,fontSize=13.sp)
+   Text("Current version  ${BuildConfig.VERSION_NAME}",color=Ink,fontSize=13.sp)
    Text(status,color=Color.Gray,fontSize=12.sp,modifier=Modifier.padding(top=8.dp))
   }}
   Button(onClick=onCheck,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Green)){Icon(Icons.Rounded.Refresh,null);Spacer(Modifier.width(8.dp));Text("Check for updates")}
   OutlinedButton(onClick=onInstall,modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.SystemUpdateAlt,null);Spacer(Modifier.width(8.dp));Text("Install downloaded update")}
-  Text("Updates download from the official HISAAB GitHub Releases. Android will ask you to confirm installation. Your local business data stays on this device.",fontSize=12.sp,color=Color.Gray)
+  Text("Updates download from official HISAAB GitHub Releases. Android will ask you to confirm installation. Your local business data stays on this device.",fontSize=12.sp,color=Color.Gray)
  }
 }
 @Composable private fun Dashboard(){Column(verticalArrangement=Arrangement.spacedBy(13.dp)){
