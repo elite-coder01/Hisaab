@@ -11,6 +11,7 @@ import { useActiveCompany } from "./AuthGate";
 import PartyManager from "./PartyManager";
 import ProductsInventoryManager from "./ProductsInventoryManager";
 import SalesManager from "./SalesManager";
+import PurchaseManager from "./PurchaseManager";
 
 type NavItem = { label: string; icon: typeof LayoutDashboard };
 
@@ -104,7 +105,7 @@ function App() {
         </header>
 
         <div className="page-content">
-          {active === "Customers" || active === "Suppliers" ? <PartyManager kind={active === "Customers" ? "customers" : "suppliers"} /> : active === "Inventory" ? <ProductsInventoryManager /> : active === "Sales" ? <SalesManager /> : <>
+          {active === "Customers" || active === "Suppliers" ? <PartyManager kind={active === "Customers" ? "customers" : "suppliers"} /> : active === "Inventory" ? <ProductsInventoryManager /> : active === "Sales" ? <SalesManager /> : active === "Purchase" ? <PurchaseManager /> : <>
           <section className="welcome-row">
             <div>
               <div className="eyebrow">BUSINESS OVERVIEW</div>
