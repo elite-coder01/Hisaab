@@ -2,6 +2,8 @@ name: HISAAB Android Production Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
   workflow_dispatch:
@@ -36,6 +38,9 @@ jobs:
           set -euo pipefail
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
             tag="${{ github.event.inputs.tag }}"
+          elif [[ "${GITHUB_REF_TYPE}" == "branch" ]]; then
+            version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+            tag="v${version}"
           else
             tag="${GITHUB_REF_NAME}"
           fi
