@@ -11,8 +11,8 @@ type Party={id:string;name:string;opening_balance_paise:number};
 type PartyDoc={id:string;number:string;date:string;amount:number;kind:"SALE"|"PURCHASE"|"RECEIPT"|"PAYMENT"|"OPENING"};
 const money=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
 const fmt=(n:number)=>money.format((Number(n)||0)/100);
-const isoToday=()=>new Date().toISOString().slice(0,10);
-const firstDay=()=>new Date(new Date().getFullYear(),0,1).toISOString().slice(0,10);
+const isoToday=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);};
+const firstDay=()=>{const d=new Date();return new Date(d.getFullYear()-(d.getMonth()<3?1:0),3,1).toISOString().slice(0,10);};
 const csvCell=(v:unknown)=>'"'+String(v??"").replace(/"/g,'""')+'"';
 
 // Accounting views read posted journals only; draft documents never affect balances.
