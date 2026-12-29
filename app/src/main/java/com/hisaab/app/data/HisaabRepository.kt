@@ -12,6 +12,7 @@ class HisaabRepository(private val db:HisaabDatabase) {
 
  suspend fun saveParty(id:Long?,name:String,phone:String,address:String,gstin:String,opening:Long,balanceType:String){
   require(name.isNotBlank()){"Party name is required"}
+  require(opening>=0){"Opening balance cannot be negative"}
   if(id==null) db.parties().insert(PartyEntity(name=name.trim(),phone=phone.trim(),address=address.trim(),gstin=gstin.trim().uppercase(),openingBalancePaise=opening,balanceType=balanceType))
   else db.parties().update(id,name.trim(),phone.trim(),address.trim(),gstin.trim().uppercase(),opening,balanceType)
  }
