@@ -5,10 +5,10 @@ import { supabase } from "./lib/supabase";
 
 type Header={id:string;number:string;date:string;tax_mode:string;supply_type:string;place_of_supply_state_code:string};
 type TaxLine={id:string;description:string;hsn_code:string;tax_rate_bps:number;tax_type:string;tax_paise:number;line_total_paise:number;discount_paise:number};
-type Summary={key:string;rate:number;kind:string;taxable:number;tax:number;count:number};
+type Summary={key:string;rate:number;kind:string;taxable:number;tax:number;cgst:number;sgst:number;igst:number;count:number};
 const fmt=(v:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(v/100);
 const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);};
-const fyStart=()=>{const d=new Date();return new Date(d.getFullYear()-(d.getMonth()<3?1:0),3,1).toISOString().slice(0,10);};
+const fyStart=(month=4)=>{const d=new Date();const year=d.getMonth()+1>=month?d.getFullYear():d.getFullYear()-1;return new Date(year,month-1,1).toISOString().slice(0,10);};
 const csvCell=(v:unknown)=>'"'+String(v??"").replace(/"/g,'""')+'"';
 
 export default function GstReports(){
@@ -21,6 +21,7 @@ export default function GstReports(){
   const [inLines,setInLines]=useState<TaxLine[]>([]);
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState("");
+  useEffect(()=>{const db=supabase;const companyId=company?.companyId;if(!db||!companyId)return;db.from("companies").select("financial_year_start_month").eq("id",companyId).single().then(({data})=>{if(data)setFrom(fyStart(Number(data.financial_year_start_month)||4));});},[company?.companyId]);
 
   const load=useCallback(async()=>{
     const db=supabase;const companyId=company?.companyId;
@@ -67,9 +68,13 @@ export default function GstReports(){
     const map=new Map<string,Summary>();
     for(const line of lines){
       const kind=line.tax_type||"NONE",rate=Number(line.tax_rate_bps)||0,key=kind+"|"+rate;
-      const row=map.get(key)??{key,rate,kind,taxable:0,tax:0,count:0};
-      row.taxable+=Number(line.line_total_paise)-Number(line.tax_paise);
-      row.tax+=Number(line.tax_paise);row.count++;map.set(key,row);
+      const row=map.get(key)??{key,rate,kind,taxable:0,tax:0,cgst:0,sgst:0,igst:0,count:0};
+      const tax=Number(line.tax_paise)||0;
+      row.taxable+=Number(line.line_total_paise)-tax;
+      row.tax+=tax;
+      if(kind==="IGST")row.igst+=tax;
+      else if(kind==="CGST_SGST"){row.cgst+=Math.floor(tax/2);row.sgst+=tax-Math.floor(tax/2);}
+      row.count++;map.set(key,row);
     }
     return [...map.values()].sort((a,b)=>a.rate-b.rate||a.kind.localeCompare(b.kind));
   };
@@ -88,8 +93,8 @@ export default function GstReports(){
 
   function exportCsv(){
     const rows:unknown[][]=[["Report","Tax type","GST rate (%)","Taxable value (paise)","Tax amount (paise)","Line count"]];
-    for(const x of outward)rows.push(["Outward supplies",x.kind,x.rate/100,x.taxable,x.tax,x.count]);
-    for(const x of inward)rows.push(["Inward supplies",x.kind,x.rate/100,x.taxable,x.tax,x.count]);
+    for(const x of outward)rows.push(["Outward supplies",x.kind,x.rate/100,x.taxable,x.cgst,x.sgst,x.igst,x.tax,x.count]);
+    for(const x of inward)rows.push(["Inward supplies",x.kind,x.rate/100,x.taxable,x.cgst,x.sgst,x.igst,x.tax,x.count]);
     rows.push(["Outward total","", "",total(outward,"taxable"),total(outward,"tax"),outLines.length]);
     rows.push(["Inward total","", "",total(inward,"taxable"),total(inward,"tax"),inLines.length]);
     const csv=rows.map(row=>row.map(csvCell).join(",")).join("\r\n");
@@ -100,7 +105,7 @@ export default function GstReports(){
   if(!supabase)return <div className="ledger-page"><div className="party-feedback party-error">Supabase connection is not configured.</div></div>;
   const summaryTable=(title:string,rows:Summary[],empty:string)=><section className="panel ledger-report">
     <div className="ledger-report-title"><div><h3>{title}</h3><p>Posted GST documents only</p></div><span>{rows.reduce((n,x)=>n+x.count,0)} lines</span></div>
-    {rows.length===0?<div className="party-empty">{empty}</div>:<div className="party-table-scroll"><table className="party-table"><thead><tr><th>Tax type</th><th>Rate</th><th>Taxable value</th><th>GST amount</th><th>Lines</th></tr></thead><tbody>{rows.map(x=><tr key={x.key}><td><strong>{x.kind}</strong></td><td>{(x.rate/100).toFixed(2)}%</td><td className="party-money">{fmt(x.taxable)}</td><td className="party-money">{fmt(x.tax)}</td><td>{x.count}</td></tr>)}</tbody><tfoot><tr><th colSpan={2}>Total</th><th>{fmt(total(rows,"taxable"))}</th><th>{fmt(total(rows,"tax"))}</th><th>{rows.reduce((n,x)=>n+x.count,0)}</th></tr></tfoot></table></div>}
+    {rows.length===0?<div className="party-empty">{empty}</div>:<div className="party-table-scroll"><table className="party-table"><thead><tr><th>Tax type</th><th>Rate</th><th>Taxable value</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Total GST</th><th>Lines</th></tr></thead><tbody>{rows.map(x=><tr key={x.key}><td><strong>{x.kind}</strong></td><td>{(x.rate/100).toFixed(2)}%</td><td className="party-money">{fmt(x.taxable)}</td><td className="party-money">{fmt(x.cgst)}</td><td className="party-money">{fmt(x.sgst)}</td><td className="party-money">{fmt(x.igst)}</td><td className="party-money">{fmt(x.tax)}</td><td>{x.count}</td></tr>)}</tbody><tfoot><tr><th colSpan={2}>Total</th><th>{fmt(total(rows,"taxable"))}</th><th>{fmt(rows.reduce((n,x)=>n+x.cgst,0))}</th><th>{fmt(rows.reduce((n,x)=>n+x.sgst,0))}</th><th>{fmt(rows.reduce((n,x)=>n+x.igst,0))}</th><th>{fmt(total(rows,"tax"))}</th><th>{rows.reduce((n,x)=>n+x.count,0)}</th></tr></tfoot></table></div>}
   </section>;
   return <div className="ledger-page">
     <div className="ledger-heading"><div><div className="eyebrow">TAX & COMPLIANCE</div><h2>GST Reports</h2><p>Outward and inward GST summaries from posted invoices and bills.</p></div><div className="payment-online"><FileSpreadsheet size={15}/> GST</div></div>
