@@ -30,7 +30,9 @@ jobs:
           node-version: "22.13.1"
       - uses: dtolnay/rust-toolchain@stable
       - run: npm install --no-audit --no-fund
-      - run: npm run tauri -- build
+      - name: Generate platform icons
+        run: npx tauri icon src-tauri/icons/hisaab-source.svg --output src-tauri/icons
+      - run: npx tauri build
       - name: Prepare Windows installer payload
         shell: pwsh
         run: |
